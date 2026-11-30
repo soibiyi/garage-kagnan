@@ -11,7 +11,11 @@ const props = defineProps({
 const page = usePage();
 
 // L'admin peut encore modifier une facture déjà payée en partie
-const estAdmin = computed(() => page.props.auth?.user?.role === 'admin');
+const peutExporterDevis = computed(() => ['admin', 'administratif'].includes(page.props.auth?.user?.role));
+const estChargeClient = computed(() => page.props.auth?.user?.role === 'charge_client');
+const dossierAvecDevisAccepte = (dossier) =>
+    dossier.devis?.statut === 'accepte'
+    || dossier.devis_complements?.some((devis) => devis.statut === 'accepte');
 
 // Suppression totale du devis validé (admin) avec ses devis complémentaires
 const supprimerDevis = (dossier) => {
@@ -90,7 +94,7 @@ const backText = computed(() => {
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
                 
                 <!-- BARRE DE RECHERCHE -->
-                <div class="flex justify-between items-center">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div class="relative w-full md:w-96">
                         <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-gray-400">
                             <i class="fa-solid fa-magnifying-glass text-xs"></i>
@@ -102,6 +106,14 @@ const backText = computed(() => {
                             class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 focus:outline-none focus:border-[#E11D48] transition shadow-xs"
                         />
                     </div>
+                    <a
+                        v-if="peutExporterDevis"
+                        :href="route('administration.devis.acceptes.export', { search: search || undefined })"
+                        class="inline-flex items-center gap-2 self-start rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700 sm:self-auto"
+                    >
+                        <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
+                        Exporter les devis en Excel
+                    </a>
                 </div>
 
                 <div class="bg-white shadow-xl shadow-gray-200/50 rounded-2xl overflow-hidden border border-gray-100 p-6">
@@ -145,6 +157,16 @@ const backText = computed(() => {
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right">
                                         <div class="inline-flex items-center gap-2">
+                                            <Link
+                                                v-if="(estChargeClient || estAdmin) && dossierAvecDevisAccepte(dossier)"
+                                                :href="route('administration.devis.fiche-pieces', dossier.id)"
+                                                class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold uppercase tracking-wider rounded-lg shadow-sm transition text-[11px]"
+                                                title="Imprimer la fiche des pièces acceptées à préparer pour la réparation"
+                                            >
+                                                <i class="fa-solid fa-print text-[10px]"></i>
+                                                <span>Fiche magasinier</span>
+                                            </Link>
+
                                             <!-- Modifiable tant qu'aucun paiement n'a été enregistré ; ensuite par l'admin seulement -->
                                             <template v-if="!dossier.a_paiement || estAdmin">
                                                 <Link

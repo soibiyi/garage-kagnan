@@ -23,6 +23,10 @@ const dateLisible = (date) => {
     return new Date(annee, mois - 1, jour).toLocaleDateString('fr-FR');
 };
 
+const libelleKilometrageVidange = (notification) => notification.kilometres_restants < 0
+    ? `Vidange dépassée de ${Math.abs(notification.kilometres_restants).toLocaleString()} km`
+    : `Vidange dans ${notification.kilometres_restants.toLocaleString()} km`;
+
 async function actualiser() {
     if (document.hidden) return;
 
@@ -111,7 +115,7 @@ onBeforeUnmount(() => {
             </div>
             <p v-if="error" class="px-4 py-3 text-xs font-semibold text-red-700" role="alert">{{ error }}</p>
             <p v-else-if="!notifications.length" class="px-4 py-6 text-center text-sm text-gray-500">
-                Aucune assurance ou visite technique n’expire dans les 5 jours.
+                Aucune alerte d’échéance actuellement.
             </p>
             <div v-else class="max-h-[min(70vh,28rem)] overflow-y-auto">
                 <button
@@ -128,10 +132,26 @@ onBeforeUnmount(() => {
                             <span class="mt-0.5 block truncate text-[11px] text-gray-500">{{ notification.client }}</span>
                         </span>
                         <span class="shrink-0 text-right">
-                            <span class="block text-[11px] font-bold" :class="notification.jours_restants <= 0 ? 'text-red-700' : 'text-amber-700'">
-                                {{ libelleDelai(notification) }}
+                            <span
+                                class="inline-block rounded-lg px-2 py-1 text-[11px] font-bold"
+                                :class="notification.type === 'vidange'
+                                    ? {
+                                        'bg-red-100 text-red-800': notification.niveau === 'rouge',
+                                        'bg-orange-100 text-orange-800': notification.niveau === 'orange',
+                                        'bg-amber-100 text-amber-800': notification.niveau === 'jaune',
+                                    }
+                                    : notification.jours_restants <= 0
+                                        ? 'bg-red-100 text-red-800'
+                                        : 'bg-amber-100 text-amber-800'"
+                            >
+                                {{ notification.type === 'vidange' ? libelleKilometrageVidange(notification) : libelleDelai(notification) }}
                             </span>
-                            <span class="mt-1 block text-[10px] text-gray-500">{{ dateLisible(notification.date) }}</span>
+                            <span v-if="notification.type === 'vidange'" class="mt-1 block text-[10px] text-gray-500">
+                                Prochaine vidange à {{ Number(notification.kilometrage_prochaine_vidange).toLocaleString() }} km
+                            </span>
+                            <span v-else class="mt-1 block text-[10px] text-gray-500">
+                                {{ dateLisible(notification.date) }}
+                            </span>
                         </span>
                     </span>
                 </button>

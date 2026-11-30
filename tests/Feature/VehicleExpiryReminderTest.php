@@ -30,6 +30,72 @@ class VehicleExpiryReminderTest extends TestCase
             ->assertJsonPath('notifications.1.jours_restants', 5);
     }
 
+    public function test_oil_change_alerts_use_yellow_orange_and_red_mileage_tiers(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        foreach ([
+            ['OIL-300', 700, 1000],
+            ['OIL-200', 800, 1000],
+            ['OIL-100', 900, 1000],
+            ['OIL-OVERDUE', 1010, 1000],
+            ['OIL-301', 699, 1000],
+        ] as [$plate, $current, $due]) {
+            $this->createVehicle($plate)->update([
+                'kilometrage' => $current,
+                'kilometrage_prochaine_vidange' => $due,
+            ]);
+        }
+
+        $this->actingAs($admin)
+            ->getJson(route('charge_client.vehicules.echeances.notifications'))
+            ->assertOk()
+            ->assertJsonCount(4, 'notifications')
+            ->assertJsonPath('notifications.0.immatriculation', 'OIL-OVERDUE')
+            ->assertJsonPath('notifications.0.niveau', 'rouge')
+            ->assertJsonPath('notifications.0.kilometres_restants', -10)
+            ->assertJsonPath('notifications.1.immatriculation', 'OIL-100')
+            ->assertJsonPath('notifications.1.niveau', 'rouge')
+            ->assertJsonPath('notifications.2.immatriculation', 'OIL-200')
+            ->assertJsonPath('notifications.2.niveau', 'orange')
+            ->assertJsonPath('notifications.3.immatriculation', 'OIL-300')
+            ->assertJsonPath('notifications.3.niveau', 'jaune');
+    }
+
+    public function test_manual_current_mileage_is_used_for_oil_change_alerts(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $vehicule = $this->createVehicle('OIL-CURRENT-MILEAGE');
+        $vehicule->update([
+            'kilometrage' => 10000,
+            'kilometrage_actuel' => 900,
+            'kilometrage_prochaine_vidange' => 1000,
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson(route('charge_client.vehicules.echeances.notifications'))
+            ->assertOk()
+            ->assertJsonPath('notifications.0.kilometrage_actuel', 900)
+            ->assertJsonPath('notifications.0.kilometres_restants', 100)
+            ->assertJsonPath('notifications.0.niveau', 'rouge');
+    }
+
+    public function test_charge_client_can_open_the_tracking_page_on_the_oil_change_card(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $vehicule = $this->createVehicle('OIL-TRACKING');
+
+        $this->actingAs($admin)
+            ->get(route('charge_client.vehicules.echeances.index', [
+                'vehicule' => $vehicule->id,
+                'type' => 'vidange',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('ChargeClient/VehiculeEcheancesIndex')
+                ->where('filtres.vehicule', (string) $vehicule->id)
+                ->where('filtres.type', 'vidange'));
+    }
+
     public function test_charge_client_notifications_are_limited_to_assigned_clients(): void
     {
         $chargeClient = User::factory()->create(['role' => 'charge_client', 'siege' => 'SGK']);
@@ -45,18 +111,22 @@ class VehicleExpiryReminderTest extends TestCase
             today()->addDays(2)->toDateString(),
             null
         );
-        $this->createVehicleForClient(
+        $assignedVehicle->update(['kilometrage' => 900, 'kilometrage_prochaine_vidange' => 1000]);
+        $otherVehicle = $this->createVehicleForClient(
             $otherClient,
             'OTHER-001',
             today()->addDays(2)->toDateString(),
             null
         );
+        $otherVehicle->update(['kilometrage' => 900, 'kilometrage_prochaine_vidange' => 1000]);
 
         $this->actingAs($chargeClient)
             ->getJson(route('charge_client.vehicules.echeances.notifications'))
             ->assertOk()
-            ->assertJsonCount(1, 'notifications')
-            ->assertJsonPath('notifications.0.vehicule_id', $assignedVehicle->id);
+            ->assertJsonCount(2, 'notifications')
+            ->assertJsonPath('notifications.0.vehicule_id', $assignedVehicle->id)
+            ->assertJsonPath('notifications.1.vehicule_id', $assignedVehicle->id)
+            ->assertJsonPath('notifications.1.type', 'vidange');
 
         $this->actingAs($chargeClient)
             ->get(route('charge_client.vehicules.echeances.index'))
@@ -90,7 +160,7 @@ class VehicleExpiryReminderTest extends TestCase
         ?string $expirationSicta = null
     ): Vehicule {
         return $this->createVehicleForClient(
-            $this->createClient('Client ' . $immatriculation),
+            $this->createClient('Client '.$immatriculation),
             $immatriculation,
             $expirationAssurance,
             $expirationSicta

@@ -8,15 +8,27 @@ const props = defineProps({
     vehicule: Object,
 });
 
+const kilometrageInitial = (vehicule) => Math.max(
+    Number(vehicule.kilometrage || 0),
+    Number(vehicule.kilometrage_derniere_vidange || 0),
+    ...(vehicule.interventions ?? []).map((intervention) => Number(intervention.kilometrage || 0))
+);
+
 const editionEcheances = ref(false);
 const echeancesForm = useForm({
     expiration_assurance: props.vehicule.expiration_assurance || '',
     expiration_sicta: props.vehicule.expiration_sicta || '',
+    kilometrage_actuel: props.vehicule.kilometrage_actuel ?? kilometrageInitial(props.vehicule),
+    kilometrage_derniere_vidange: props.vehicule.kilometrage_derniere_vidange ?? '',
+    kilometrage_prochaine_vidange: props.vehicule.kilometrage_prochaine_vidange ?? '',
 });
 
 const ouvrirEditionEcheances = () => {
     echeancesForm.expiration_assurance = props.vehicule.expiration_assurance || '';
     echeancesForm.expiration_sicta = props.vehicule.expiration_sicta || '';
+    echeancesForm.kilometrage_actuel = props.vehicule.kilometrage_actuel ?? kilometrageInitial(props.vehicule);
+    echeancesForm.kilometrage_derniere_vidange = props.vehicule.kilometrage_derniere_vidange ?? '';
+    echeancesForm.kilometrage_prochaine_vidange = props.vehicule.kilometrage_prochaine_vidange ?? '';
     echeancesForm.clearErrors();
     editionEcheances.value = true;
 };
@@ -138,6 +150,33 @@ const echeances = computed(() => [
     ...doc,
     urgent: doc.statut.style === STYLES_ECHEANCE.expiree || doc.statut.style === STYLES_ECHEANCE.bientot,
 })));
+
+const kilometrageActuel = computed(() => Number(
+    props.vehicule.kilometrage_actuel ?? kilometrageInitial(props.vehicule)
+));
+
+const statutVidange = computed(() => {
+    const prochaineVidange = props.vehicule.kilometrage_prochaine_vidange;
+    if (prochaineVidange === null || prochaineVidange === '') {
+        return { texte: 'Kilométrage de prochaine vidange non renseigné', classe: 'bg-gray-100 text-gray-600' };
+    }
+
+    const kilometresRestants = Number(prochaineVidange) - kilometrageActuel.value;
+    const classe = kilometresRestants <= 100
+        ? 'bg-red-100 text-red-800'
+        : kilometresRestants <= 200
+            ? 'bg-orange-100 text-orange-800'
+            : kilometresRestants <= 300
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-emerald-100 text-emerald-800';
+
+    return {
+        classe,
+        texte: kilometresRestants < 0
+            ? `Vidange dépassée de ${Math.abs(kilometresRestants).toLocaleString()} km`
+            : `${kilometresRestants.toLocaleString()} km avant la prochaine vidange`,
+    };
+});
 
 /* ------------------------------------------------------------------ */
 /* Données servant aux résumés des cartes                               */
@@ -276,7 +315,7 @@ const cartes = computed(() => [
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <h3 id="titre-echeances" class="flex items-center gap-2.5 text-lg font-black text-[#0B0F19]">
                             <i class="fa-solid fa-shield-halved text-[#E11D48]"></i>
-                            <span>Assurance et visite technique</span>
+                            <span>Assurance, visite technique et vidange</span>
                         </h3>
                         <div class="flex gap-2">
                             <button
@@ -285,7 +324,7 @@ const cartes = computed(() => [
                                 class="rounded-xl border border-gray-200 px-4 py-2 text-sm font-bold text-[#0B0F19] transition hover:border-[#E11D48] hover:text-[#E11D48]"
                                 @click="ouvrirEditionEcheances"
                             >
-                                <i class="fa-solid fa-pen mr-2"></i>Modifier les dates
+                                <i class="fa-solid fa-pen mr-2"></i>Modifier les échéances
                             </button>
                             <template v-else>
                                 <button
@@ -309,7 +348,7 @@ const cartes = computed(() => [
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
                         <div
                             v-for="doc in echeances"
                             :key="doc.cle"
@@ -379,6 +418,72 @@ const cartes = computed(() => [
                                         ></i>
                                         {{ doc.urgent ? 'À relancer : aucune relance prévue' : 'Aucune relance prévue' }}
                                     </p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-4 rounded-2xl border border-gray-200 p-5 transition-shadow duration-200 hover:shadow-md">
+                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                                <i class="fa-solid fa-oil-can"></i>
+                            </div>
+
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-semibold text-[#8A8D8F]">Vidange</p>
+                                <p class="mt-0.5 text-base font-black text-[#0B0F19]">
+                                    Prochaine vidange :
+                                    {{ props.vehicule.kilometrage_prochaine_vidange != null
+                                        ? `${Number(props.vehicule.kilometrage_prochaine_vidange).toLocaleString()} km`
+                                        : 'non renseignée' }}
+                                </p>
+                                <p class="mt-1 text-xs text-[#8A8D8F]">
+                                    Dernière vidange à
+                                    {{ props.vehicule.kilometrage_derniere_vidange != null
+                                        ? `${Number(props.vehicule.kilometrage_derniere_vidange).toLocaleString()} km`
+                                        : 'un kilométrage non renseigné' }}
+                                </p>
+                                <span class="mt-3 inline-flex rounded-lg px-3 py-2 text-xs font-bold" :class="statutVidange.classe">
+                                    {{ statutVidange.texte }}
+                                </span>
+
+                                <div v-if="editionEcheances" class="mt-4 space-y-3">
+                                    <label class="block text-xs font-bold text-[#0B0F19]">
+                                        Kilométrage actuel
+                                        <input
+                                            v-model.number="echeancesForm.kilometrage_actuel"
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            class="mt-1.5 block w-full rounded-xl border-gray-200 text-sm shadow-sm focus:border-[#E11D48] focus:ring-[#E11D48]"
+                                        >
+                                        <span v-if="echeancesForm.errors.kilometrage_actuel" class="mt-1 block text-xs font-semibold text-[#E11D48]">
+                                            {{ echeancesForm.errors.kilometrage_actuel }}
+                                        </span>
+                                    </label>
+                                    <label class="block text-xs font-bold text-[#0B0F19]">
+                                        Kilométrage lors de la dernière vidange
+                                        <input
+                                            v-model.number="echeancesForm.kilometrage_derniere_vidange"
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            class="mt-1.5 block w-full rounded-xl border-gray-200 text-sm shadow-sm focus:border-[#E11D48] focus:ring-[#E11D48]"
+                                        >
+                                        <span v-if="echeancesForm.errors.kilometrage_derniere_vidange" class="mt-1 block text-xs font-semibold text-[#E11D48]">
+                                            {{ echeancesForm.errors.kilometrage_derniere_vidange }}
+                                        </span>
+                                    </label>
+                                    <label class="block text-xs font-bold text-[#0B0F19]">
+                                        Kilométrage de la prochaine vidange
+                                        <input
+                                            v-model.number="echeancesForm.kilometrage_prochaine_vidange"
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            class="mt-1.5 block w-full rounded-xl border-gray-200 text-sm shadow-sm focus:border-[#E11D48] focus:ring-[#E11D48]"
+                                        >
+                                        <span v-if="echeancesForm.errors.kilometrage_prochaine_vidange" class="mt-1 block text-xs font-semibold text-[#E11D48]">
+                                            {{ echeancesForm.errors.kilometrage_prochaine_vidange }}
+                                        </span>
+                                    </label>
                                 </div>
                             </div>
                         </div>

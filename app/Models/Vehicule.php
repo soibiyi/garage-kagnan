@@ -19,13 +19,17 @@ class Vehicule extends Model
     protected $table = 'vehicules';
 
     protected $fillable = [
-        'client_id', 'immatriculation', 'marque', 'modele', 'vin', 'expiration_assurance', 'expiration_sicta', 'kilometrage'
+        'client_id', 'immatriculation', 'marque', 'modele', 'vin', 'expiration_assurance', 'expiration_sicta',
+        'kilometrage', 'kilometrage_actuel', 'kilometrage_derniere_vidange', 'kilometrage_prochaine_vidange',
     ];
 
     protected $casts = [
         'expiration_assurance' => 'date:Y-m-d',
         'expiration_sicta' => 'date:Y-m-d',
         'kilometrage' => 'integer',
+        'kilometrage_actuel' => 'integer',
+        'kilometrage_derniere_vidange' => 'integer',
+        'kilometrage_prochaine_vidange' => 'integer',
     ];
 
     public function client()

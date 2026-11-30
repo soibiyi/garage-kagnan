@@ -448,11 +448,14 @@ class ChargeClientController extends Controller
         $validated = $request->validate([
             'expiration_assurance' => ['nullable', 'date_format:Y-m-d'],
             'expiration_sicta' => ['nullable', 'date_format:Y-m-d'],
+            'kilometrage_actuel' => ['nullable', 'integer', 'min:0', 'max:99999999999'],
+            'kilometrage_derniere_vidange' => ['nullable', 'integer', 'min:0'],
+            'kilometrage_prochaine_vidange' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $vehicule->update($validated);
 
-        return back()->with('success', 'Les dates d’assurance et de visite technique ont été mises à jour.');
+        return back()->with('success', 'Les échéances et le kilométrage du véhicule ont été mis à jour.');
     }
 
     public function echeancesVehicules(Request $request)
@@ -462,11 +465,12 @@ class ChargeClientController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'vehicule' => ['nullable', 'integer', 'min:1'],
-            'type' => ['nullable', 'in:expiration_assurance,expiration_sicta'],
+            'type' => ['nullable', 'in:expiration_assurance,expiration_sicta,vidange'],
         ]);
 
         $vehicules = $this->vehiculesEcheancesAccessibles()
             ->with('client:id,nom,prenom')
+            ->withMax('interventions', 'kilometrage')
             ->when($filters['vehicule'] ?? null, fn ($query, $id) => $query->whereKey($id))
             ->when($filters['search'] ?? null, function ($query, $search) {
                 $query->where(function ($query) use ($search) {
@@ -499,9 +503,11 @@ class ChargeClientController extends Controller
         $dateLimite = today()->addDays(5)->toDateString();
         $vehicules = $this->vehiculesEcheancesAccessibles()
             ->with('client:id,nom,prenom')
+            ->withMax('interventions', 'kilometrage')
             ->where(function ($query) use ($dateLimite) {
                 $query->whereDate('expiration_assurance', '<=', $dateLimite)
-                    ->orWhereDate('expiration_sicta', '<=', $dateLimite);
+                    ->orWhereDate('expiration_sicta', '<=', $dateLimite)
+                    ->orWhereNotNull('kilometrage_prochaine_vidange');
             })
             ->get([
                 'id',
@@ -509,10 +515,14 @@ class ChargeClientController extends Controller
                 'immatriculation',
                 'expiration_assurance',
                 'expiration_sicta',
+                'kilometrage',
+                'kilometrage_actuel',
+                'kilometrage_derniere_vidange',
+                'kilometrage_prochaine_vidange',
             ]);
 
         $notifications = $vehicules->flatMap(function (Vehicule $vehicule) {
-            return collect([
+            $notificationsDates = collect([
                 'expiration_assurance' => 'Assurance',
                 'expiration_sicta' => 'Visite technique (SICTA)',
             ])->map(function (string $libelle, string $champ) use ($vehicule) {
@@ -538,7 +548,47 @@ class ChargeClientController extends Controller
                     'jours_restants' => $joursRestants,
                 ];
             })->filter();
-        })->sortBy('jours_restants')->values();
+
+            $kilometrageProchaineVidange = $vehicule->getRawOriginal('kilometrage_prochaine_vidange');
+            if ($kilometrageProchaineVidange === null) {
+                return $notificationsDates;
+            }
+
+            $kilometrageActuelEnregistre = $vehicule->getRawOriginal('kilometrage_actuel');
+            $kilometrageActuel = $kilometrageActuelEnregistre !== null
+                ? (int) $kilometrageActuelEnregistre
+                : max(
+                    (int) $vehicule->kilometrage,
+                    (int) $vehicule->interventions_max_kilometrage,
+                    (int) $vehicule->kilometrage_derniere_vidange
+                );
+            $kilometresRestants = (int) $kilometrageProchaineVidange - $kilometrageActuel;
+
+            if ($kilometresRestants > 300) {
+                return $notificationsDates;
+            }
+
+            $niveau = match (true) {
+                $kilometresRestants <= 100 => 'rouge',
+                $kilometresRestants <= 200 => 'orange',
+                default => 'jaune',
+            };
+
+            return $notificationsDates->push([
+                'id' => "{$vehicule->id}-vidange",
+                'vehicule_id' => $vehicule->id,
+                'immatriculation' => $vehicule->immatriculation,
+                'client' => trim(($vehicule->client?->prenom ?? '') . ' ' . ($vehicule->client?->nom ?? '')),
+                'type' => 'vidange',
+                'libelle' => 'Vidange à prévoir',
+                'kilometrage_actuel' => $kilometrageActuel,
+                'kilometrage_prochaine_vidange' => (int) $kilometrageProchaineVidange,
+                'kilometres_restants' => $kilometresRestants,
+                'niveau' => $niveau,
+            ]);
+        })->sortBy(fn ($notification) => $notification['type'] === 'vidange'
+            ? $notification['kilometres_restants']
+            : $notification['jours_restants'])->values();
 
         return response()->json([
             'notifications' => $notifications,

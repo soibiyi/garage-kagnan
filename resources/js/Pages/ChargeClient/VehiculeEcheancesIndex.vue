@@ -14,15 +14,27 @@ const typesEcheance = [
 ];
 const recherche = ref(props.filtres.search || '');
 const dates = reactive({});
+const kilometragesVidange = reactive({});
 const enregistrement = reactive({});
 
 const cle = (vehiculeId, champ) => `${vehiculeId}-${champ}`;
+
+const kilometrageInitial = (vehicule) => Math.max(
+    Number(vehicule.kilometrage || 0),
+    Number(vehicule.interventions_max_kilometrage || 0),
+    Number(vehicule.kilometrage_derniere_vidange || 0)
+);
 
 function initialiserDates(vehicules) {
     vehicules.forEach((vehicule) => {
         typesEcheance.forEach(({ champ }) => {
             dates[cle(vehicule.id, champ)] = vehicule[champ] || '';
         });
+        kilometragesVidange[vehicule.id] = {
+            actuel: vehicule.kilometrage_actuel ?? kilometrageInitial(vehicule),
+            derniere: vehicule.kilometrage_derniere_vidange ?? '',
+            prochaine: vehicule.kilometrage_prochaine_vidange ?? '',
+        };
     });
 }
 
@@ -74,6 +86,49 @@ function mettreAJour(vehicule, champ) {
     });
 }
 
+const kilometrageActuel = (vehicule) => Number(
+    vehicule.kilometrage_actuel ?? kilometrageInitial(vehicule)
+);
+
+const statutVidange = (vehicule) => {
+    const prochaine = vehicule.kilometrage_prochaine_vidange;
+    if (prochaine === null || prochaine === '') {
+        return { texte: 'Kilométrage de prochaine vidange non renseigné', couleur: 'bg-slate-100 text-slate-600' };
+    }
+
+    const restant = Number(prochaine) - kilometrageActuel(vehicule);
+    const couleur = restant <= 100
+        ? 'bg-red-100 text-red-800'
+        : restant <= 200
+            ? 'bg-orange-100 text-orange-800'
+            : restant <= 300
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-emerald-100 text-emerald-800';
+
+    return {
+        couleur,
+        texte: restant < 0
+            ? `Vidange dépassée de ${Math.abs(restant).toLocaleString()} km`
+            : `${restant.toLocaleString()} km avant la prochaine vidange`,
+    };
+};
+
+function mettreAJourVidange(vehicule) {
+    const enregistrementVidange = cle(vehicule.id, 'vidange');
+    const kilometrages = kilometragesVidange[vehicule.id];
+    enregistrement[enregistrementVidange] = true;
+    router.patch(route('charge_client.vehicules.echeances.update', vehicule.id), {
+        kilometrage_actuel: kilometrages.actuel === '' ? null : Number(kilometrages.actuel),
+        kilometrage_derniere_vidange: kilometrages.derniere === '' ? null : Number(kilometrages.derniere),
+        kilometrage_prochaine_vidange: kilometrages.prochaine === '' ? null : Number(kilometrages.prochaine),
+    }, {
+        preserveScroll: true,
+        onFinish: () => {
+            enregistrement[enregistrementVidange] = false;
+        },
+    });
+}
+
 onMounted(() => {
     if (!props.filtres.vehicule || !props.filtres.type) return;
     nextTick(() => {
@@ -91,15 +146,24 @@ onMounted(() => {
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 class="text-xl font-black text-[#0B0F19]">Échéances des véhicules</h1>
-                    <p class="mt-1 text-sm text-gray-500">Assurances et visites techniques à suivre.</p>
+                    <p class="mt-1 text-sm text-gray-500">Assurances, visites techniques et vidanges à suivre.</p>
                 </div>
-                <Link
-                    v-if="filtres.vehicule"
-                    :href="route('charge_client.vehicules.echeances.index')"
-                    class="rounded-lg border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50"
-                >
-                    Voir tous les véhicules
-                </Link>
+                <div class="flex flex-wrap gap-2">
+                    <Link
+                        v-if="filtres.vehicule"
+                        :href="route('charge_client.vehicules.echeances.index')"
+                        class="rounded-lg border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50"
+                    >
+                        Voir tous les véhicules
+                    </Link>
+                    <Link
+                        :href="route('dashboard')"
+                        class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50"
+                    >
+                        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                        Retour au tableau de bord
+                    </Link>
+                </div>
             </div>
         </template>
 
@@ -145,7 +209,7 @@ onMounted(() => {
                     </Link>
                 </div>
 
-                <div class="grid gap-4 p-5 md:grid-cols-2">
+                <div class="grid gap-4 p-5 lg:grid-cols-3">
                     <section
                         v-for="type in typesEcheance"
                         :id="`echeance-${vehicule.id}-${type.champ}`"
@@ -174,6 +238,57 @@ onMounted(() => {
                                 class="min-h-10 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                             >
                                 {{ enregistrement[cle(vehicule.id, type.champ)] ? 'Enregistrement...' : 'Mettre à jour' }}
+                            </button>
+                        </form>
+                    </section>
+                    <section
+                        :id="`echeance-${vehicule.id}-vidange`"
+                        class="rounded-xl border border-gray-200 p-4"
+                        :class="estEcheanceSelectionnee(vehicule, 'vidange') ? 'ring-2 ring-amber-400' : ''"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-sm font-extrabold text-[#0B0F19]">Vidange</h2>
+                            <span class="rounded-full px-2.5 py-1 text-[11px] font-bold" :class="statutVidange(vehicule).couleur">
+                                {{ statutVidange(vehicule).texte }}
+                            </span>
+                        </div>
+                        <form class="mt-4 flex flex-col gap-3" @submit.prevent="mettreAJourVidange(vehicule)">
+                            <label class="text-xs font-semibold text-gray-600">
+                                Kilométrage actuel
+                                <input
+                                    v-model.number="kilometragesVidange[vehicule.id].actuel"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    class="mt-1 min-h-10 w-full rounded-lg border-gray-200 text-sm focus:border-[#E11D48] focus:ring-[#E11D48]"
+                                />
+                            </label>
+                            <label class="text-xs font-semibold text-gray-600">
+                                Kilométrage lors de la dernière vidange
+                                <input
+                                    v-model.number="kilometragesVidange[vehicule.id].derniere"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    class="mt-1 min-h-10 w-full rounded-lg border-gray-200 text-sm focus:border-[#E11D48] focus:ring-[#E11D48]"
+                                />
+                            </label>
+                            <label class="text-xs font-semibold text-gray-600">
+                                Kilométrage de la prochaine vidange
+                                <input
+                                    v-model.number="kilometragesVidange[vehicule.id].prochaine"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    class="mt-1 min-h-10 w-full rounded-lg border-gray-200 text-sm focus:border-[#E11D48] focus:ring-[#E11D48]"
+                                />
+                            </label>
+                            <button
+                                type="submit"
+                                :disabled="enregistrement[cle(vehicule.id, 'vidange')]"
+                                class="min-h-10 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                            >
+                                {{ enregistrement[cle(vehicule.id, 'vidange')] ? 'Enregistrement...' : 'Mettre à jour la vidange' }}
                             </button>
                         </form>
                     </section>

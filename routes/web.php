@@ -260,6 +260,8 @@ Route::middleware(['auth'])->prefix('administration')->name('administration.')->
 
     Route::get('/devis', [DossierController::class, 'devisIndex'])->name('devis.index');
     Route::get('/devis-acceptes', [DossierController::class, 'devisAcceptesIndex'])->name('devis.acceptes');
+    Route::get('/devis-acceptes/export', [DossierController::class, 'exporterDevisAcceptes'])->name('devis.acceptes.export');
+    Route::get('/devis-acceptes/{dossier}/fiche-pieces', [DossierController::class, 'fichePiecesMagasinier'])->name('devis.fiche-pieces');
     Route::get('/devis-historique', [DossierController::class, 'devisHistoriqueIndex'])->name('devis.historique');
 
     Route::get('/interventions/{intervention}/devis/pdf', [DossierController::class, 'downloadDevisPdf'])->name('devis.pdf');

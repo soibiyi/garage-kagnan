@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Stock;
 use App\Support\PetiteFourniture;
+use App\Support\ExportExcel;
 use App\Support\TotauxFacture;
 
 class DossierController extends Controller
@@ -547,21 +548,7 @@ class DossierController extends Controller
     {
         $search = $request->input('search');
 
-        $dossiers = Intervention::duSiege()->with(['vehicule.client', 'devis.lignes', 'mecanicien'])
-            ->where('statut', 'accepte') // circuit normal ET devis directs
-            ->when($search, function ($query, $search) {
-                $query->where(function ($q) use ($search) {
-                    // Recherche par numéro d'OT
-                    $q->where('numero_ot', 'like', "%{$search}%")
-                      // Ou recherche par nom/prénom du client via la relation vehicule.client
-                      ->orWhereHas('vehicule.client', function ($subQuery) use ($search) {
-                          $subQuery->where('nom', 'like', "%{$search}%")
-                                   ->orWhere('prenom', 'like', "%{$search}%");
-                      });
-                });
-            })
-            ->latest()
-            ->get();
+        $dossiers = $this->devisAcceptesQuery($search)->latest()->get();
 
         // Dossiers ayant déjà au moins un versement : leur devis n'est plus modifiable
         $facturesPayees = Paiement::whereIn(
@@ -576,6 +563,291 @@ class DossierController extends Controller
         return Inertia::render('Administration/DevisAcceptesIndex', [
             'dossiers' => $dossiers,
             'filters' => $request->only(['search']),
+        ]);
+    }
+
+    private function devisAcceptesQuery(?string $search = null, bool $chargerFactures = false)
+    {
+        $query = Intervention::duSiege()
+            ->with(['vehicule.client', 'devis.lignes', 'devisComplements.lignes', 'mecanicien'])
+            ->where('statut', 'accepte')
+            ->when($search, function ($query, $search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('numero_ot', 'like', "%{$search}%")
+                        ->orWhereHas('vehicule.client', function ($subQuery) use ($search) {
+                            $subQuery->where('nom', 'like', "%{$search}%")
+                                ->orWhere('prenom', 'like', "%{$search}%");
+                        });
+                });
+            });
+
+        if ($chargerFactures) {
+            $query->with('facture.paiements.enregistrePar');
+        }
+
+        return $query;
+    }
+
+    public function exporterDevisAcceptes(Request $request)
+    {
+        abort_unless(in_array($request->user()->role, ['admin', 'administratif'], true), 403);
+
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $dossiers = $this->devisAcceptesQuery($filters['search'] ?? null, true)->latest()->get();
+        $devisRows = [];
+        $ligneRows = [];
+        $factureRows = [];
+
+        foreach ($dossiers as $dossier) {
+            $devisAcceptes = collect([$dossier->devis])
+                ->concat($dossier->devisComplements)
+                ->filter(fn (?Devis $devis) => $devis?->statut === 'accepte')
+                ->values();
+
+            if ($devisAcceptes->isEmpty()) {
+                continue;
+            }
+
+            $vehicule = $dossier->vehicule;
+            $client = $vehicule?->client;
+            $facture = $dossier->facture;
+            $paiements = $facture?->paiements ?? collect();
+            $totalPaye = (float) $paiements->sum('montant');
+            $numeroDevis = $devisAcceptes->pluck('id')->implode(', ');
+
+            foreach ($devisAcceptes as $devis) {
+                $lignesAcceptees = $devis->lignes->filter(fn (LigneDevis $ligne) => (bool) $ligne->is_accepted);
+                $lignesRefusees = $devis->lignes->reject(fn (LigneDevis $ligne) => (bool) $ligne->is_accepted);
+
+                $devisRows[] = [
+                    'devis_id' => $devis->id,
+                    'type_devis' => $devis->is_complementaire ? 'Complémentaire' : 'Principal',
+                    'statut_devis' => $devis->statut,
+                    'cree_le' => $devis->created_at?->format('Y-m-d H:i:s'),
+                    'modifie_le' => $devis->updated_at?->format('Y-m-d H:i:s'),
+                    'dossier_id' => $dossier->id,
+                    'numero_ot' => $dossier->numero_ot,
+                    'statut_dossier' => $dossier->statut,
+                    'circuit' => $dossier->circuit,
+                    'date_reception' => $dossier->date_reception?->format('Y-m-d'),
+                    'kilometrage' => $dossier->kilometrage,
+                    'client' => trim(($client?->nom ?? '') . ' ' . ($client?->prenom ?? '')),
+                    'telephone' => $client?->telephone,
+                    'email' => $client?->email,
+                    'immatriculation' => $vehicule?->immatriculation,
+                    'marque' => $vehicule?->marque,
+                    'modele' => $vehicule?->modele,
+                    'vin' => $vehicule?->vin,
+                    'siege' => $dossier->siege,
+                    'mecanicien' => $dossier->mecanicien?->name,
+                    'montant_diagnostic' => (float) $devis->montant_diagnostic,
+                    'montant_total_ht' => (float) $devis->montant_total_ht,
+                    'montant_total_ttc' => (float) $devis->montant_total_ttc,
+                    'montant_ttc_accepte' => TotauxFacture::totalDevis($devis),
+                    'petite_fourniture_active' => $devis->petite_fourniture_active ? 'Oui' : 'Non',
+                    'petite_fourniture_montant' => $devis->petite_fourniture_montant,
+                    'lignes_acceptees' => $lignesAcceptees->count(),
+                    'lignes_refusees' => $lignesRefusees->count(),
+                    'numero_facture' => $facture?->numero_facture,
+                    'date_facture' => $facture?->date_facture?->format('Y-m-d'),
+                    'statut_facture' => $facture?->statut,
+                    'total_facture' => $facture ? (float) $facture->montant_total : null,
+                    'montant_paye' => $facture ? $totalPaye : null,
+                    'solde' => $facture ? max(0, (float) $facture->montant_total - $totalPaye) : null,
+                ];
+
+                foreach ($devis->lignes as $ligne) {
+                    $ligneRows[] = [
+                        'devis_id' => $devis->id,
+                        'type_devis' => $devis->is_complementaire ? 'Complémentaire' : 'Principal',
+                        'statut_devis' => $devis->statut,
+                        'dossier_id' => $dossier->id,
+                        'numero_ot' => $dossier->numero_ot,
+                        'client' => trim(($client?->nom ?? '') . ' ' . ($client?->prenom ?? '')),
+                        'immatriculation' => $vehicule?->immatriculation,
+                        'reference_piece' => $ligne->reference_piece,
+                        'designation' => $ligne->designation,
+                        'type_ligne' => $ligne->type,
+                        'famille' => $ligne->famille,
+                        'sous_famille' => $ligne->sous_famille,
+                        'statut_ligne' => $ligne->statut_ligne,
+                        'acceptee_client' => $ligne->is_accepted ? 'Oui' : 'Non',
+                        'quantite' => (float) $ligne->quantite,
+                        'prix_unitaire' => (float) $ligne->pu_net,
+                        'remise' => (float) $ligne->remise,
+                        'montant_ht' => (float) $ligne->montant_ht,
+                        'montant_ttc' => (float) $ligne->montant_ttc,
+                        'sans_tva' => $ligne->ne_pas_appliquer_tva ? 'Oui' : 'Non',
+                    ];
+                }
+            }
+
+            if ($facture) {
+                $paiementsAExporter = $paiements->isEmpty() ? collect([null]) : $paiements;
+
+                foreach ($paiementsAExporter as $paiement) {
+                    $factureRows[] = [
+                        'dossier_id' => $dossier->id,
+                        'numero_ot' => $dossier->numero_ot,
+                        'devis_ids' => $numeroDevis,
+                        'numero_facture' => $facture->numero_facture,
+                        'date_facture' => $facture->date_facture?->format('Y-m-d'),
+                        'statut_facture' => $facture->statut,
+                        'total_facture' => (float) $facture->montant_total,
+                        'montant_paye' => $totalPaye,
+                        'solde' => max(0, (float) $facture->montant_total - $totalPaye),
+                        'paiement_id' => $paiement?->id,
+                        'date_paiement' => $paiement && $paiement->date_paiement
+                            ? \Illuminate\Support\Carbon::parse($paiement->date_paiement)->format('Y-m-d H:i:s')
+                            : null,
+                        'montant_paiement' => $paiement ? (float) $paiement->montant : null,
+                        'mode_paiement' => $paiement?->mode_paiement,
+                        'notes' => $paiement?->notes,
+                        'enregistre_par' => $paiement?->enregistrePar?->name,
+                    ];
+                }
+            }
+        }
+
+        return ExportExcel::telecharger('devis-acceptes', 'Export du ' . now()->format('d/m/Y H:i'), [
+            [
+                'titre' => 'Devis acceptés',
+                'colonnes' => [
+                    'devis_id' => 'N° devis',
+                    'type_devis' => 'Type de devis',
+                    'statut_devis' => 'Statut devis',
+                    'cree_le' => 'Créé le',
+                    'modifie_le' => 'Modifié le',
+                    'dossier_id' => 'N° dossier',
+                    'numero_ot' => 'N° OT',
+                    'statut_dossier' => 'Statut dossier',
+                    'circuit' => 'Circuit',
+                    'date_reception' => 'Date réception',
+                    'kilometrage' => 'Kilométrage',
+                    'client' => 'Client',
+                    'telephone' => 'Téléphone',
+                    'email' => 'E-mail',
+                    'immatriculation' => 'Immatriculation',
+                    'marque' => 'Marque',
+                    'modele' => 'Modèle',
+                    'vin' => 'VIN',
+                    'siege' => 'Siège',
+                    'mecanicien' => 'Mécanicien',
+                    'montant_diagnostic' => 'Diagnostic (FCFA)',
+                    'montant_total_ht' => 'Total HT (FCFA)',
+                    'montant_total_ttc' => 'Total TTC enregistré (FCFA)',
+                    'montant_ttc_accepte' => 'Total TTC accepté (FCFA)',
+                    'petite_fourniture_active' => 'Petite fourniture active',
+                    'petite_fourniture_montant' => 'Petite fourniture (FCFA)',
+                    'lignes_acceptees' => 'Lignes acceptées',
+                    'lignes_refusees' => 'Lignes refusées',
+                    'numero_facture' => 'N° facture',
+                    'date_facture' => 'Date facture',
+                    'statut_facture' => 'Statut facture',
+                    'total_facture' => 'Total facture (FCFA)',
+                    'montant_paye' => 'Payé (FCFA)',
+                    'solde' => 'Solde (FCFA)',
+                ],
+                'lignes' => $devisRows,
+            ],
+            [
+                'titre' => 'Lignes des devis',
+                'colonnes' => [
+                    'devis_id' => 'N° devis',
+                    'type_devis' => 'Type de devis',
+                    'statut_devis' => 'Statut devis',
+                    'dossier_id' => 'N° dossier',
+                    'numero_ot' => 'N° OT',
+                    'client' => 'Client',
+                    'immatriculation' => 'Immatriculation',
+                    'reference_piece' => 'Référence',
+                    'designation' => 'Désignation',
+                    'type_ligne' => 'Type de ligne',
+                    'famille' => 'Famille',
+                    'sous_famille' => 'Sous-famille',
+                    'statut_ligne' => 'Statut ligne',
+                    'acceptee_client' => 'Acceptée par le client',
+                    'quantite' => 'Quantité',
+                    'prix_unitaire' => 'Prix unitaire (FCFA)',
+                    'remise' => 'Remise (FCFA)',
+                    'montant_ht' => 'Montant HT (FCFA)',
+                    'montant_ttc' => 'Montant TTC (FCFA)',
+                    'sans_tva' => 'Sans TVA',
+                ],
+                'lignes' => $ligneRows,
+            ],
+            [
+                'titre' => 'Factures et paiements',
+                'colonnes' => [
+                    'dossier_id' => 'N° dossier',
+                    'numero_ot' => 'N° OT',
+                    'devis_ids' => 'Devis acceptés',
+                    'numero_facture' => 'N° facture',
+                    'date_facture' => 'Date facture',
+                    'statut_facture' => 'Statut facture',
+                    'total_facture' => 'Total facture (FCFA)',
+                    'montant_paye' => 'Payé (FCFA)',
+                    'solde' => 'Solde (FCFA)',
+                    'paiement_id' => 'N° paiement',
+                    'date_paiement' => 'Date paiement',
+                    'montant_paiement' => 'Montant paiement (FCFA)',
+                    'mode_paiement' => 'Mode paiement',
+                    'notes' => 'Notes / modalités',
+                    'enregistre_par' => 'Enregistré par',
+                ],
+                'lignes' => $factureRows,
+            ],
+        ]);
+    }
+
+    public function fichePiecesMagasinier(Intervention $dossier)
+    {
+        $user = auth()->user();
+        abort_unless(in_array($user->role, ['admin', 'charge_client'], true), 403);
+        $this->autoriser($dossier);
+
+        $dossier->load(['vehicule.client', 'devis.lignes', 'devisComplements.lignes']);
+        abort_unless($dossier->statut === 'accepte', 404);
+
+        $devisAcceptes = collect([$dossier->devis])
+            ->concat($dossier->devisComplements)
+            ->filter(fn (?Devis $devis) => $devis?->statut === 'accepte')
+            ->values();
+        abort_unless($devisAcceptes->isNotEmpty(), 404);
+
+        $articles = $devisAcceptes
+            ->flatMap(fn (Devis $devis) => $devis->lignes
+                ->filter(fn (LigneDevis $ligne) => $ligne->is_accepted && (
+                    $ligne->type === 'piece' || filled($ligne->reference_piece)
+                ))
+                ->map(fn (LigneDevis $ligne) => [
+                    'reference' => $ligne->reference_piece,
+                    'designation' => $ligne->designation,
+                    'quantite' => $ligne->quantite,
+                ]))
+            ->values();
+
+        $client = $dossier->vehicule->client;
+
+        return Inertia::render('Administration/FichePiecesMagasinier', [
+            'fiche' => [
+                'numero' => 'FP-OT-' . $dossier->id,
+                'date' => now()->format('d/m/Y'),
+                'devis_ids' => $devisAcceptes->pluck('id')->values(),
+                'dossier' => [
+                    'numero_ot' => $dossier->numero_ot,
+                    'immatriculation' => $dossier->vehicule->immatriculation,
+                    'vehicule' => trim($dossier->vehicule->marque . ' ' . $dossier->vehicule->modele),
+                ],
+                'client' => [
+                    'nom' => trim(($client?->nom ?? '') . ' ' . ($client?->prenom ?? '')),
+                    'telephone' => $client?->telephone,
+                ],
+                'articles' => $articles,
+            ],
         ]);
     }
 

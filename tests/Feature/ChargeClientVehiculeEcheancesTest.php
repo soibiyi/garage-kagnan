@@ -4,15 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\Client;
 use App\Models\User;
-use Inertia\Testing\AssertableInertia as Assert;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ChargeClientVehiculeEcheancesTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_charge_client_can_update_vehicle_insurance_and_technical_inspection_expirations(): void
+    public function test_charge_client_can_update_vehicle_expirations_and_oil_change_mileage(): void
     {
         $staff = User::factory()->create([
             'role' => 'charge_client',
@@ -24,6 +24,9 @@ class ChargeClientVehiculeEcheancesTest extends TestCase
             ->patch(route('charge_client.vehicules.echeances.update', $vehicle), [
                 'expiration_assurance' => '2027-03-15',
                 'expiration_sicta' => '2027-06-30',
+                'kilometrage_actuel' => 26000,
+                'kilometrage_derniere_vidange' => 25000,
+                'kilometrage_prochaine_vidange' => 30000,
             ])
             ->assertRedirect();
 
@@ -31,6 +34,9 @@ class ChargeClientVehiculeEcheancesTest extends TestCase
             'id' => $vehicle->id,
             'expiration_assurance' => '2027-03-15',
             'expiration_sicta' => '2027-06-30',
+            'kilometrage_actuel' => 26000,
+            'kilometrage_derniere_vidange' => 25000,
+            'kilometrage_prochaine_vidange' => 30000,
         ]);
     }
 

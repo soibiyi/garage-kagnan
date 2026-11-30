@@ -23,7 +23,6 @@ class ExportExcel
             $ws->setTitle(mb_substr(preg_replace('/[\\\\\/?*\[\]:]/', ' ', $feuille['titre']), 0, 31));
 
             $ws->setCellValue('A1', $feuille['titre']);
-            $ws->getStyle('A1')->getFont()->setBold(true)->setSize(14);
             $ws->setCellValue('A2', $sousTitre);
             $ws->getStyle('A2')->getFont()->setItalic(true)->getColor()->setRGB('6B6E70');
 
@@ -31,18 +30,37 @@ class ExportExcel
             $cles = array_keys($feuille['colonnes']);
             $ws->fromArray($colonnes, null, 'A4');
             $derniere = $ws->getHighestColumn();
-            $ws->getStyle("A4:{$derniere}4")->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
-            $ws->getStyle("A4:{$derniere}4")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('0B0F19');
+            $ws->getStyle("A1:{$derniere}1")->applyFromArray([
+                'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => 'FFFFFF']],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '0B0F19']],
+                'alignment' => ['vertical' => 'center'],
+            ]);
+            $ws->getRowDimension(1)->setRowHeight(26);
+            $ws->getStyle("A4:{$derniere}4")->applyFromArray([
+                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E11D48']],
+                'alignment' => ['horizontal' => 'center', 'vertical' => 'center', 'wrapText' => true],
+            ]);
+            $ws->getRowDimension(4)->setRowHeight(30);
+            $ws->getTabColor()->setRGB('E11D48');
 
             $ligne = 5;
             foreach ($feuille['lignes'] as $donnees) {
                 $ws->fromArray(array_map(fn ($c) => $donnees[$c] ?? '', $cles), null, "A{$ligne}", true);
+                if ($ligne % 2 === 1) {
+                    $ws->getStyle("A{$ligne}:{$derniere}{$ligne}")
+                        ->getFill()
+                        ->setFillType(Fill::FILL_SOLID)
+                        ->getStartColor()
+                        ->setRGB('FFF1F2');
+                }
                 $ligne++;
             }
 
             foreach (range(1, count($cles)) as $i) {
                 $ws->getColumnDimensionByColumn($i)->setAutoSize(true);
             }
+            $ws->setAutoFilter("A4:{$derniere}" . max(4, $ligne - 1));
             $ws->freezePane('A5');
         }
 
