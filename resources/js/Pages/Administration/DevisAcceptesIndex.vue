@@ -12,8 +12,8 @@ const page = usePage();
 
 // L'admin peut encore modifier une facture déjà payée en partie
 const peutExporterDevis = computed(() => ['admin', 'administratif'].includes(page.props.auth?.user?.role));
-const estChargeClient = computed(() => page.props.auth?.user?.role === 'charge_client');
 const estAdmin = computed(() => page.props.auth?.user?.role === 'admin');
+const peutVoirFicheMagasinier = computed(() => ['admin', 'administratif', 'charge_client'].includes(page.props.auth?.user?.role));
 const dossierAvecDevisAccepte = (dossier) =>
     dossier.devis?.statut === 'accepte'
     || dossier.devis_complements?.some((devis) => devis.statut === 'accepte');
@@ -185,10 +185,10 @@ const backText = computed(() => {
                                     <td class="px-6 py-4 whitespace-nowrap text-right">
                                         <div class="inline-flex items-center gap-2">
                                             <Link
-                                                v-if="(estChargeClient || estAdmin) && dossierAvecDevisAccepte(dossier)"
+                                                v-if="peutVoirFicheMagasinier && dossierAvecDevisAccepte(dossier)"
                                                 :href="route('administration.devis.fiche-pieces', dossier.id)"
                                                 class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold uppercase tracking-wider rounded-lg shadow-sm transition text-[11px]"
-                                                title="Imprimer la fiche des pièces acceptées à préparer pour la réparation"
+                                                title="Voir la fiche des pièces acceptées et l'imprimer si besoin"
                                             >
                                                 <i class="fa-solid fa-print text-[10px]"></i>
                                                 <span>Fiche magasinier</span>

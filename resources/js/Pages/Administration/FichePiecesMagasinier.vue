@@ -1,14 +1,15 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
-import { onMounted } from 'vue';
 
 defineProps({
     fiche: Object,
 });
 
 const imprimer = () => window.print();
-
-onMounted(imprimer);
+const libelleType = (type) => ({
+    piece: 'Pièce',
+    main_d_oeuvre: 'Main-d’œuvre',
+}[type] || 'Autre');
 </script>
 
 <template>
@@ -39,7 +40,7 @@ onMounted(imprimer);
                         alt="Garage Kagnan"
                         class="mb-2 h-14 w-auto object-contain object-left"
                     />
-                    <p class="text-xs font-medium text-gray-600">Pièces à préparer pour les réparations</p>
+                    <p class="text-xs font-medium text-gray-600">Éléments des devis et décision du client</p>
                     <p class="text-xs text-gray-500">Côte d'Ivoire</p>
                 </div>
                 <div class="text-right">
@@ -71,20 +72,31 @@ onMounted(imprimer);
                 <thead>
                     <tr class="border-b-2 border-[#E11D48] bg-[#0B0F19] text-[11px] font-black uppercase text-white">
                         <th class="px-3 py-2">Référence</th>
-                        <th class="px-3 py-2">Pièce à utiliser</th>
-                        <th class="px-3 py-2 text-center">Qté à préparer</th>
+                        <th class="px-3 py-2">Désignation</th>
+                        <th class="px-3 py-2">Type</th>
+                        <th class="px-3 py-2 text-center">Quantité</th>
+                        <th class="px-3 py-2 text-center">Décision client</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-200 text-xs">
                     <tr v-for="(article, index) in fiche.articles" :key="index">
                         <td class="px-3 py-3 font-mono font-bold text-gray-500">{{ article.reference || '-' }}</td>
                         <td class="px-3 py-3 font-bold text-[#0B0F19]">{{ article.designation }}</td>
-                        <td class="px-3 py-3 text-center font-black text-[#E11D48]">{{ Number(article.quantite).toLocaleString() }}</td>
+                        <td class="px-3 py-3">{{ libelleType(article.type) }}</td>
+                        <td class="px-3 py-3 text-center font-black text-[#0B0F19]">{{ Number(article.quantite).toLocaleString() }}</td>
+                        <td class="px-3 py-3 text-center">
+                            <span
+                                class="inline-flex rounded px-2 py-1 text-[10px] font-bold"
+                                :class="article.acceptee ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'"
+                            >
+                                {{ article.acceptee ? 'Acceptée' : 'Refusée' }}
+                            </span>
+                        </td>
                     </tr>
                 </tbody>
             </table>
             <p v-else class="mb-12 rounded-xl border border-[#E11D48]/20 bg-rose-50 p-6 text-center text-sm font-medium text-[#BE123C]">
-                Aucune pièce acceptée à préparer pour ce dossier.
+                Aucun élément n'est enregistré dans les devis de ce dossier.
             </p>
 
             <footer class="grid grid-cols-2 gap-8 border-t border-dashed border-gray-300 pt-8 text-center text-xs font-bold">

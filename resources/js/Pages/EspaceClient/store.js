@@ -100,6 +100,14 @@ function mapClient(client) {
             ? null
             : Number(devisIntervention.petite_fourniture_montant),
           numero_ot: intervention.numero_ot,
+          vehicule: {
+            immatriculation: intervention.vehicule.immat || '',
+            marque: intervention.vehicule.marque || '',
+            modele: intervention.vehicule.modele_court || '',
+            vin: intervention.vehicule.vin || '',
+          },
+          kilometrage: intervention.kilometrage,
+          mecanicien_id: intervention.mecanicien_id,
           selectionPossible: devisIntervention.statut === 'en_attente'
             && (intervention.statut === 'attente_accord'
               || (intervention.statut === 'accepte'

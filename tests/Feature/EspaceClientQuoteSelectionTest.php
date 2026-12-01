@@ -48,7 +48,16 @@ class EspaceClientQuoteSelectionTest extends TestCase
         $this->getJson('/espace-client/api/me')
             ->assertOk()
             ->assertJsonPath('client.vehicules.0.interventions.0.devis.lignes.0.id', $accepted->id)
-            ->assertJsonPath('client.vehicules.0.interventions.0.devis.lignes.0.is_accepted', true);
+            ->assertJsonPath('client.vehicules.0.interventions.0.devis.lignes.0.is_accepted', true)
+            ->assertJsonStructure([
+                'client' => [
+                    'vehicules' => [[
+                        'interventions' => [[
+                            'mecanicien_id',
+                        ]],
+                    ]],
+                ],
+            ]);
     }
 
     public function test_client_can_validate_a_complementary_quote_after_the_initial_quote_was_accepted(): void

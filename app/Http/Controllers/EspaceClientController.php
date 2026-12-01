@@ -277,6 +277,7 @@ public function chat(Request $request, Client $client)
                         'numero_ot' => $intervention->numero_ot,
                         'date_reception' => $intervention->date_reception,
                         'kilometrage' => $intervention->kilometrage,
+                        'mecanicien_id' => $intervention->mecanicien_id,
                         'statut' => $intervention->statut,
                         'rapport' => $intervention->rapport_mecanicien,
                         'reception' => [

@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { reactive, computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import axios from 'axios'
 import { state, fcfa, toast, go } from '../store.js'
 import { FAMILLES, FAMILLE_PAR_DEFAUT } from '@/constants/familles.js'
@@ -17,6 +17,69 @@ const errors = reactive({})
 const devisOuvertId = ref(null)
 const devisOuvert = computed(() => (state.user.devis || []).find(d => d.id === devisOuvertId.value) || null)
 const bodyOverflowAvantModal = ref('')
+const previewStage = ref(null)
+const feuilleDevis = ref(null)
+const pdfEnCours = ref(false)
+
+function ajusterFeuille() {
+  const sheet = feuilleDevis.value
+  const stage = previewStage.value
+  if (!sheet || !stage) return
+
+  const zoomActuel = Number.parseFloat(sheet.style.zoom) || 1
+  const dimensions = sheet.getBoundingClientRect()
+  const largeur = dimensions.width / zoomActuel
+  const hauteur = dimensions.height / zoomActuel
+  const zoom = Math.min(1, (stage.clientWidth - 16) / largeur, (stage.clientHeight - 16) / hauteur)
+
+  sheet.style.zoom = String(Math.max(0.1, zoom))
+}
+
+function imprimerDevis() {
+  window.print()
+}
+
+async function telechargerPdf() {
+  const devis = devisOuvert.value
+  const sheet = feuilleDevis.value
+
+  if (!devis || !sheet) {
+    errors[devisOuvertId.value] = 'Le devis ne peut pas être préparé pour l’export.'
+    return
+  }
+
+  const zoomAvantExport = sheet.style.zoom
+  const largeurAvantExport = sheet.style.width
+  pdfEnCours.value = true
+  errors[devis.id] = ''
+  sheet.style.zoom = '1'
+  sheet.style.width = '194mm'
+
+  try {
+    await nextTick()
+    const { default: html2pdf } = await import('html2pdf.js')
+    await html2pdf()
+      .set({
+        margin: 8,
+        filename: `${devis.ref || `Devis-${devis.id}`}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['.dv-infos', '.qwrap', '.quote-totals', '.dv-condition', '.dv-legal'] },
+      })
+      .from(sheet)
+      .save()
+  } catch (error) {
+    console.error('Erreur lors de l’export du devis en PDF :', error)
+    errors[devis.id] = 'Impossible de générer le PDF. Réessayez.'
+  } finally {
+    sheet.style.zoom = zoomAvantExport
+    sheet.style.width = largeurAvantExport
+    pdfEnCours.value = false
+    await nextTick()
+    ajusterFeuille()
+  }
+}
 
 function ouvrirDevis(devis) {
   errors[devis.id] = ''
@@ -29,18 +92,24 @@ function gererEchap(event) {
   if (event.key === 'Escape') fermerDevis()
 }
 
-watch(devisOuvertId, (id) => {
+watch(devisOuvertId, async (id) => {
   if (id !== null) {
     bodyOverflowAvantModal.value = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    await nextTick()
+    ajusterFeuille()
   } else {
     document.body.style.overflow = bodyOverflowAvantModal.value
   }
 })
 
-onMounted(() => window.addEventListener('keydown', gererEchap))
+onMounted(() => {
+  window.addEventListener('keydown', gererEchap)
+  window.addEventListener('resize', ajusterFeuille)
+})
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', gererEchap)
+  window.removeEventListener('resize', ajusterFeuille)
   document.body.style.overflow = bodyOverflowAvantModal.value
 })
 
@@ -240,28 +309,58 @@ const f = n => `${Number(n || 0).toLocaleString('fr-FR')} F`
     </div>
 
     <!-- Modal : devis complet -->
-    <div v-if="devisOuvert" class="dv-modal" role="dialog" aria-modal="true" aria-labelledby="dv-modal-title" @click.self="fermerDevis">
-      <section class="dv-box" :class="{ 'has-footer': devisOuvert.selectionPossible }">
-        <header class="dv-header">
+    <div
+      v-if="devisOuvert"
+      class="dv-modal"
+      :class="{ 'pdf-exporting': pdfEnCours }"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dv-modal-title"
+    >
+      <div class="dv-toolbar">
+        <button type="button" class="dv-tool-btn" @click="fermerDevis">
+          <i class="fa-solid fa-arrow-left"></i> Retour
+        </button>
+        <div class="dv-toolbar-actions">
+          <button type="button" class="dv-tool-btn" @click="imprimerDevis">
+            <i class="fa-solid fa-print"></i> Imprimer
+          </button>
+          <button type="button" class="dv-tool-btn primary" :disabled="pdfEnCours" @click="telechargerPdf">
+            <i class="fa-solid" :class="pdfEnCours ? 'fa-spinner fa-spin' : 'fa-file-pdf'"></i>
+            {{ pdfEnCours ? 'Préparation…' : 'Télécharger PDF' }}
+          </button>
+        </div>
+      </div>
+
+      <div ref="previewStage" class="dv-preview-stage">
+        <section ref="feuilleDevis" class="dv-box invoice-sheet">
+          <header class="dv-header">
           <div class="dv-header-main">
-            <p class="hint">Devis</p>
-            <h2 id="dv-modal-title">{{ devisOuvert.ref || `Devis #${devisOuvert.id}` }}</h2>
-            <p v-if="devisOuvert.isComplementaire" class="hint">Devis complémentaire à l’intervention</p>
-            <p class="meta">
-              <span><i class="fa-solid fa-screwdriver-wrench"></i>{{ devisOuvert.objet || 'Prestations et réparations' }}</span>
-              <span><i class="fa-solid fa-hashtag"></i>{{ devisOuvert.numero_ot || '—' }}</span>
-              <span><i class="fa-regular fa-calendar"></i>{{ formatDate(devisOuvert.date || devisOuvert.created_at) }}</span>
-            </p>
+            <img src="/images/logo-kagnan.png" alt="Garage Kagnan" class="dv-logo" @load="ajusterFeuille">
+            <p class="dv-tagline">Service Entretien &amp; Réparation Automobile</p>
+            <h2 id="dv-modal-title" class="sr-only">Devis {{ devisOuvert.ref || `#${devisOuvert.id}` }}</h2>
           </div>
           <div class="dv-header-side">
-            <span class="st" :class="classeStatut(statutAffiche(devisOuvert))"><i class="fa-solid" :class="iconeStatut(statutAffiche(devisOuvert))"></i>{{ statutAffiche(devisOuvert) }}</span>
-            <button type="button" class="dv-close" aria-label="Fermer" @click="fermerDevis">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
+            <div class="dv-doc-info">
+              <p
+                class="dv-doc-type"
+                :class="{ 'is-ok': !devisOuvert.selectionPossible && ['Accepté', 'Facturé', 'Soldé'].includes(statutAffiche(devisOuvert)) }"
+              >
+                {{ devisOuvert.selectionPossible ? 'Devis / Facture Provisoire' : ['Accepté', 'Facturé', 'Soldé'].includes(statutAffiche(devisOuvert)) ? 'Devis Validé' : 'Devis' }}
+              </p>
+              <p><b>N° :</b> {{ devisOuvert.ref || `DV-${devisOuvert.id}` }}</p>
+              <p><b>Date :</b> {{ formatDate(devisOuvert.date || devisOuvert.created_at) }}</p>
+              <p>
+                <b>Statut :</b>
+                <span class="dv-doc-status" :class="{ 'is-ok': ['Accepté', 'Facturé', 'Soldé'].includes(statutAffiche(devisOuvert)) }">
+                  {{ statutAffiche(devisOuvert) }}
+                </span>
+              </p>
+            </div>
           </div>
-        </header>
+          </header>
 
-        <div class="dv-content">
+          <div class="dv-content">
           <p v-if="devisOuvert.selectionPossible" class="note">
             <i class="fa-solid fa-circle-info"></i>
             Décochez les prestations ou pièces que vous ne souhaitez pas retenir, puis enregistrez votre choix.
@@ -271,12 +370,35 @@ const f = n => `${Number(n || 0).toLocaleString('fr-FR')} F`
             Ce devis est entièrement soldé.
           </p>
 
+          <section class="dv-infos" aria-label="Informations du client et du véhicule">
+            <div class="dv-info-block">
+              <h3><i class="fa-solid fa-user"></i> Client</h3>
+              <p><b>Nom client :</b> {{ state.user.nomFamille }} {{ state.user.prenom }}</p>
+              <p><b>Adresse :</b> {{ state.user.adresse || 'N/A' }}</p>
+              <p><b>Téléphone :</b> {{ state.user.tel || 'N/A' }}</p>
+              <p><b>Code équipe :</b> {{ devisOuvert.mecanicien_id || 'N/A' }}</p>
+            </div>
+            <div class="dv-info-block">
+              <h3><i class="fa-solid fa-circle-info"></i> Divers</h3>
+              <p><b>N° OT :</b> {{ devisOuvert.numero_ot || devisOuvert.id }}</p>
+              <p><b>Immatriculation :</b> {{ devisOuvert.vehicule?.immatriculation || 'N/A' }}</p>
+              <p><b>Marque :</b> {{ devisOuvert.vehicule?.marque || 'N/A' }}</p>
+              <p><b>Type :</b> {{ devisOuvert.vehicule?.modele || 'N/A' }}</p>
+              <p><b>Kilométrage :</b> {{ devisOuvert.kilometrage ?? 'N/A' }}</p>
+            </div>
+          </section>
+          <div class="dv-vin"><b>N° Châssis :</b> <span>{{ devisOuvert.vehicule?.vin || 'N/A' }}</span></div>
+
           <div class="qwrap" tabindex="0" role="region" :aria-label="`Lignes du devis ${devisOuvert.ref || devisOuvert.id}`">
             <table class="qt" :class="{ 'no-chk': !devisOuvert.selectionPossible }">
               <caption class="sr-only">Prestations et pièces proposées, regroupées par famille</caption>
               <thead>
                 <tr>
-                  <th v-if="devisOuvert.selectionPossible" class="c-chk"><span class="sr-only">Retenu</span></th>
+                  <th v-if="devisOuvert.selectionPossible" class="c-chk">
+                    <span class="sr-only">Retenu</span>
+                    <span class="print-choice-header">Choix Client</span>
+                  </th>
+                  <th v-else class="c-chk print-choice-column">Choix Client</th>
                   <th class="c-name">Désignation</th>
                   <th>Qté</th>
                   <th>PU net</th>
@@ -287,8 +409,13 @@ const f = n => `${Number(n || 0).toLocaleString('fr-FR')} F`
               </thead>
               <tbody v-for="groupe in groupesParFamille(devisOuvert)" :key="groupe.famille">
                 <tr class="fam-row">
-                  <th :colspan="devisOuvert.selectionPossible ? 7 : 6">
-                    <i class="fa-solid fa-layer-group"></i>{{ groupe.famille }}<small>{{ groupe.lignes.length }} ligne{{ groupe.lignes.length > 1 ? 's' : '' }}</small>
+                  <th class="screen-table-cell" :colspan="devisOuvert.selectionPossible ? 7 : 6">
+                    <i class="fa-solid fa-layer-group"></i>{{ groupe.famille }}
+                    <small>{{ groupe.lignes.length }} ligne{{ groupe.lignes.length > 1 ? 's' : '' }}</small>
+                  </th>
+                  <th class="print-table-cell" colspan="7">
+                    <i class="fa-solid fa-layer-group"></i>{{ groupe.famille }}
+                    <small>{{ groupe.lignes.length }} ligne{{ groupe.lignes.length > 1 ? 's' : '' }}</small>
                   </th>
                 </tr>
                 <tr
@@ -300,8 +427,16 @@ const f = n => `${Number(n || 0).toLocaleString('fr-FR')} F`
                   <td v-if="devisOuvert.selectionPossible" class="c-chk">
                     <label class="tick">
                       <input type="checkbox" :value="ligne.id" v-model="selections[devisOuvert.id]">
+                      <span class="print-choice-status" :class="{ accepted: isSelected(devisOuvert, ligne) }">
+                        {{ isSelected(devisOuvert, ligne) ? 'Accepté' : 'Refusé' }}
+                      </span>
                       <span class="sr-only">Retenir {{ ligne.designation }}</span>
                     </label>
+                  </td>
+                  <td v-else class="c-chk print-choice-column">
+                    <span class="print-choice-status" :class="{ accepted: isSelected(devisOuvert, ligne) }">
+                      {{ isSelected(devisOuvert, ligne) ? 'Accepté' : 'Refusé' }}
+                    </span>
                   </td>
                   <td class="c-name">
                     <strong>{{ ligne.designation }}</strong>
@@ -334,23 +469,38 @@ const f = n => `${Number(n || 0).toLocaleString('fr-FR')} F`
             <div class="quote-grand-total"><span>Total TTC à payer</span><strong>{{ f(totaux[devisOuvert.id].ttc) }}</strong></div>
           </div>
 
-          <p v-if="errors[devisOuvert.id]" class="err" role="alert"><i class="fa-solid fa-circle-exclamation"></i>{{ errors[devisOuvert.id] }}</p>
-        </div>
-
-        <footer v-if="devisOuvert.selectionPossible" class="dv-footer">
-          <p>
-            <b>{{ nbRetenues(devisOuvert) }} ligne{{ nbRetenues(devisOuvert) > 1 ? 's' : '' }}</b> retenue{{ nbRetenues(devisOuvert) > 1 ? 's' : '' }} sur {{ (devisOuvert.lignes || []).length }}.
-            <span class="dv-footer-sub">Le montant définitif pourra être ajusté par le garage.</span>
-          </p>
-          <div class="dv-footer-right">
-            <span class="dv-footer-total">{{ f(totaux[devisOuvert.id].ttc) }}</span>
-            <button class="btn btn-primary" :disabled="submitting[devisOuvert.id]" @click="enregistrerChoix(devisOuvert)">
-              <i class="fa-solid" :class="submitting[devisOuvert.id] ? 'fa-spinner fa-spin' : 'fa-check'"></i>
-              {{ submitting[devisOuvert.id] ? 'Enregistrement…' : 'Enregistrer mon choix' }}
-            </button>
+          <div class="dv-condition">
+            <b>NB :</b>
+            <strong>PAYER UNE AVANCE DE 70% AVANT TRAVAUX</strong>
           </div>
-        </footer>
-      </section>
+          <div class="dv-warnings">
+            <p><b>(*)</b> Ce devis est valable <strong>15 jours</strong> à compter de sa réception. Passé ce délai sans réaction de votre part, il ne sera plus valable et les prix des pièces pourront être révisés.</p>
+            <p><b>(**)</b> Si, <strong>3 jours</strong> après la réception de ce devis, nous n'avons reçu aucune réponse de votre part et que votre véhicule se trouve toujours dans notre garage sous notre responsabilité, des frais de gardiennage de <strong>3 000 F CFA par jour</strong> vous seront facturés.</p>
+          </div>
+          <div class="dv-legal">
+            <p>Siège : Yopougon Zone Industrielle &amp; Terminus 27 NCC : 1113876 J - RCCM : CI- ABJ-2012-B-5126</p>
+            <p>Régime d'imposition : Taxe d'Etat de l'Entreprenant (TEE)</p>
+            <p>Tel : 25 23 01 90 86 / 07 08 38 83 25 / 05 44 10 00 78 — E-mail : garagekagnan@gmail.com</p>
+          </div>
+
+          <p v-if="errors[devisOuvert.id]" class="err" role="alert"><i class="fa-solid fa-circle-exclamation"></i>{{ errors[devisOuvert.id] }}</p>
+          </div>
+        </section>
+      </div>
+
+      <footer v-if="devisOuvert.selectionPossible" class="dv-footer">
+        <p>
+          <b>{{ nbRetenues(devisOuvert) }} ligne{{ nbRetenues(devisOuvert) > 1 ? 's' : '' }}</b> retenue{{ nbRetenues(devisOuvert) > 1 ? 's' : '' }} sur {{ (devisOuvert.lignes || []).length }}.
+          <span class="dv-footer-sub">Le montant définitif pourra être ajusté par le garage.</span>
+        </p>
+        <div class="dv-footer-right">
+          <span class="dv-footer-total">{{ f(totaux[devisOuvert.id].ttc) }}</span>
+          <button class="btn btn-primary" :disabled="submitting[devisOuvert.id]" @click="enregistrerChoix(devisOuvert)">
+            <i class="fa-solid" :class="submitting[devisOuvert.id] ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+            {{ submitting[devisOuvert.id] ? 'Enregistrement…' : 'Enregistrer mon choix' }}
+          </button>
+        </div>
+      </footer>
     </div>
   </div>
 </template>
@@ -430,34 +580,78 @@ const f = n => `${Number(n || 0).toLocaleString('fr-FR')} F`
 .dv-item:hover .dv-arrow{transform:translateX(3px);color:var(--red)}
 
 /* ---------- Modal ---------- */
-.dv-modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:1rem;background:rgba(11,15,25,.68)}
+.dv-modal{position:fixed;inset:0;z-index:100;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:.45rem;padding:.5rem 1rem;background:#e5e7eb;overflow:hidden}
+.dv-toolbar{display:flex;align-items:center;justify-content:space-between;gap:.75rem;min-height:44px}
+.dv-toolbar-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem}
+.dv-tool-btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:40px;padding:0 .9rem;border:1px solid #d1d5db;border-radius:.5rem;background:#fff;color:#111827;font:600 .84rem 'Barlow',sans-serif;cursor:pointer}
+.dv-tool-btn:hover{border-color:#111827}
+.dv-tool-btn.primary{border-color:#111827;background:#111827;color:#fff}
+.dv-tool-btn:disabled{opacity:.65;cursor:wait}
+.dv-preview-stage{display:flex;min-width:0;min-height:0;align-items:center;justify-content:center;overflow:hidden;padding:.25rem}
+.dv-modal.pdf-exporting,.dv-modal.pdf-exporting .dv-preview-stage{overflow:visible}
 .dv-box{
-  display:grid;
-  grid-template-rows:auto minmax(0,1fr);
-  width:min(1040px,100%);
-  max-height:min(94vh,980px);
-  overflow:hidden;
-  border-radius:var(--rl);
+  display:block;
+  width:min(210mm,calc(100vw - 32px));
+  max-height:none;
+  overflow:visible;
+  border:1px solid #d1d5db;
+  border-radius:.4rem;
   background:#fff;
   box-shadow:var(--sh);
 }
-.dv-box.has-footer{grid-template-rows:auto minmax(0,1fr) auto}
 
-.dv-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;padding:1.25rem 1.5rem;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--bg),#fff)}
+.dv-header{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-bottom:2px solid #111827;background:#fff}
 .dv-header-main{min-width:0}
-.dv-header h2{margin:.2rem 0 .5rem;font-size:1.7rem}
-.dv-header-side{display:flex;align-items:center;gap:.75rem;flex:none}
-.dv-close{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--ink);font-size:1.1rem;cursor:pointer;transition:border-color .15s ease,color .15s ease}
-.dv-close:hover{border-color:var(--red);color:var(--red)}
-
-.dv-content{display:grid;gap:1rem;align-content:start;overflow-y:auto;padding:1.25rem 1.5rem 1.5rem}
+.dv-logo{display:block;width:auto;height:64px;object-fit:contain;object-position:left}
+.dv-tagline{margin-top:.15rem;color:#6b7280;font-size:.75rem;font-weight:500}
+.dv-header-side{display:flex;align-items:flex-start;gap:.6rem;flex:none}
+.dv-doc-info{min-width:220px;padding:.45rem;border:2px solid #111827;border-radius:.65rem;background:#f9fafb;text-align:right;font-size:.72rem;line-height:1.4}
+.dv-doc-info p{margin:0}
+.dv-doc-type{margin-bottom:.2rem!important;padding:.15rem .4rem;background:#e5e7eb;text-align:center;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.dv-doc-type.is-ok{background:#dcfce7;color:#166534}
+.dv-doc-status{color:var(--red);font-weight:700;text-transform:capitalize}
+.dv-doc-status.is-ok{color:#15803d}
+.dv-content{display:grid;gap:.75rem;align-content:start;overflow:visible;padding:1rem 1.25rem}
+.dv-infos{display:grid;grid-template-columns:1fr 1fr;border:1px solid #111827;border-radius:.5rem;overflow:hidden;font-size:.72rem;line-height:1.35}
+.dv-info-block{min-width:0;padding:.5rem .65rem}
+.dv-info-block+.dv-info-block{border-left:1px solid #111827}
+.dv-info-block h3{display:flex;align-items:center;gap:.4rem;margin:0 0 .3rem;padding:.2rem .35rem;background:#f3f4f6;color:#111827;font:700 .72rem 'Barlow',sans-serif;text-decoration:underline;text-transform:uppercase;letter-spacing:.04em}
+.dv-info-block h3 i{color:#6b7280}
+.dv-info-block p{margin:.12rem 0;overflow-wrap:anywhere}
+.dv-vin{margin-top:-.75rem;padding:.3rem .65rem;border:1px solid #111827;border-top:0;border-radius:0 0 .5rem .5rem;background:#f9fafb;font-size:.72rem}
+.dv-vin span{font-family:monospace}
+.dv-condition{padding:.45rem .6rem;border:1px solid #fecdd3;border-radius:.5rem;background:#fff1f2;color:#111827;font-size:.72rem}
+.dv-condition b{display:block;margin-bottom:.1rem;color:var(--red);text-decoration:underline;text-transform:uppercase}
+.dv-warnings{display:grid;gap:.25rem;color:#374151;font-size:.65rem;line-height:1.35}
+.dv-warnings b{color:var(--red)}
+.dv-legal{padding-top:.35rem;border-top:1px solid #d1d5db;color:#6b7280;text-align:center;font-size:.58rem;line-height:1.35}
+.dv-legal p{margin:.08rem 0}
+.print-choice-header,.print-choice-status,.print-choice-column,.print-table-cell{display:none}
+.dv-modal.pdf-exporting .print-choice-header{display:block}
+.dv-modal.pdf-exporting .print-choice-status{display:inline-flex;padding:.1rem .35rem;border-radius:.25rem;background:#ffe4e6;color:#9f1239;font-weight:700}
+.dv-modal.pdf-exporting .print-choice-status.accepted{background:#dcfce7;color:#166534}
+.dv-modal.pdf-exporting .print-choice-column,.dv-modal.pdf-exporting .print-table-cell{display:table-cell}
+.dv-modal.pdf-exporting .screen-table-cell{display:none}
+.dv-modal.pdf-exporting .tick input{display:none}
+.dv-modal.pdf-exporting .tick{width:auto;height:auto}
+.dv-modal.pdf-exporting .qt{display:table!important;width:100%!important;border-collapse:collapse!important;font-size:.72rem!important;line-height:1.2!important}
+.dv-modal.pdf-exporting .qt thead{display:table-header-group!important}
+.dv-modal.pdf-exporting .qt tbody{display:table-row-group!important;margin:0!important;overflow:visible!important;border:0!important}
+.dv-modal.pdf-exporting .qt tr{display:table-row!important;padding:0!important;border:0!important}
+.dv-modal.pdf-exporting .qt th,.dv-modal.pdf-exporting .qt td{display:table-cell!important;padding:.2rem .3rem!important;border:1px solid #111827!important;white-space:normal!important}
+.dv-modal.pdf-exporting .qt .fam-row th{background:#e5e7eb!important;color:#111827!important;font-size:.65rem!important}
+.dv-modal.pdf-exporting .qt .c-name{width:auto!important;min-width:0!important;text-align:left!important}
 
 .dv-footer{
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:1rem;
-  padding:1rem 1.5rem;
+  gap:.75rem;
+  width:min(210mm,calc(100vw - 32px));
+  margin:0 auto;
+  padding:.55rem 1rem;
+  border:1px solid #d1d5db;
+  border-radius:.5rem;
   border-top:1px solid var(--line);
   background:#fff;
   box-shadow:0 -6px 18px rgba(11,15,25,.06);
@@ -473,12 +667,53 @@ const f = n => `${Number(n || 0).toLocaleString('fr-FR')} F`
   .dv-main{flex-basis:calc(100% - 100px)}
   .dv-side{order:3;width:100%;grid-auto-flow:column;justify-content:space-between;align-items:center;padding-top:.7rem;border-top:1px dashed var(--line)}
   .dv-arrow{display:none}
-  .dv-modal{padding:.5rem}
-  .dv-box{max-height:97vh;border-radius:var(--r)}
-  .dv-header,.dv-content,.dv-footer{padding:1rem}
+  .dv-modal{gap:.3rem;padding:.35rem}
+  .dv-toolbar{align-items:flex-start}
+  .dv-toolbar-actions{gap:.3rem}
+  .dv-tool-btn{min-height:36px;padding:0 .55rem;font-size:.75rem}
+  .dv-box{border-radius:.3rem}
+  .dv-header{display:grid;grid-template-columns:1fr;padding:.65rem .8rem}
+  .dv-content{gap:.45rem;padding:.6rem .8rem}
+  .dv-footer{width:100%;padding:.4rem .55rem}
   .dv-header h2{font-size:1.35rem}
-  .dv-header-side{flex-direction:column-reverse;align-items:flex-end}
-  .dv-footer{flex-direction:column;align-items:stretch}
-  .dv-footer-right{justify-content:space-between}
+  .dv-header-side{width:100%;margin-top:.5rem}
+  .dv-doc-info{width:100%;min-width:0;text-align:left}
+  .dv-infos{grid-template-columns:1fr}
+  .dv-info-block+.dv-info-block{border-top:1px solid #111827;border-left:0}
+  .dv-footer{flex-direction:row;align-items:center;gap:.6rem;padding:.55rem .7rem}
+  .dv-footer p{font-size:.8rem}
+  .dv-footer-sub{display:none}
+  .dv-footer-right{display:grid;justify-items:end;gap:.25rem}
+  .dv-footer-total{font-size:1rem}
+  .dv-footer-right .btn{min-height:40px;padding:0 .7rem;font-size:.82rem;white-space:nowrap}
+}
+
+@media print{
+  @page{size:A4 portrait;margin:8mm}
+  :global(html),:global(body){height:auto!important;overflow:visible!important;background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .dv-modal{position:static;display:block;overflow:visible;padding:0;background:#fff}
+  .dv-toolbar,.dv-footer{display:none!important}
+  .dv-preview-stage{display:block;overflow:visible;padding:0}
+  .dv-box{width:100%!important;max-width:none!important;margin:0!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:none!important;zoom:1!important}
+  .dv-content{display:block;overflow:visible;padding:.5rem 0}
+  .dv-content>*{margin-bottom:.55rem}
+  .print-choice-header{display:block}
+  .print-choice-status{display:inline-flex;padding:.1rem .35rem;border-radius:.25rem;background:#ffe4e6;color:#9f1239;font-weight:700}
+  .print-choice-status.accepted{background:#dcfce7;color:#166534}
+  .print-choice-column,.print-table-cell{display:table-cell}
+  .screen-table-cell{display:none}
+  .dv-modal .c-chk{width:64px}
+  .dv-modal .tick input{display:none}
+  .dv-modal .qt{display:table!important;width:100%!important;border-collapse:collapse!important;font-size:.72rem!important;line-height:1.2!important}
+  .dv-modal .qt thead{display:table-header-group!important}
+  .dv-modal .qt tbody{display:table-row-group!important;margin:0!important;overflow:visible!important;border:0!important}
+  .dv-modal .qt tr{display:table-row!important;padding:0!important;border:0!important}
+  .dv-modal .qt th,.dv-modal .qt td{display:table-cell!important;padding:.2rem .3rem!important;border:1px solid #111827!important;white-space:normal!important}
+  .dv-modal .qt .fam-row th{background:#e5e7eb!important;color:#111827!important;font-size:.65rem!important}
+  .dv-modal .qt .c-name{width:auto!important;min-width:0!important;text-align:left!important}
+  .print-choice-status{padding:.1rem .35rem;border-radius:.25rem;background:#ffe4e6;color:#9f1239;font-weight:700}
+  .print-choice-status.accepted{background:#dcfce7;color:#166534}
+  :global(.ec .sidebar),:global(.ec .appbar),:global(.ec .tabbar),:global(.ec .toast),:global(.ec .view .card){display:none!important}
+  :global(.ec .main),:global(.ec .view){max-width:none!important;margin:0!important;padding:0!important;background:#fff!important}
 }
 </style>

@@ -15,7 +15,7 @@ class FichePiecesMagasinierTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_charge_client_can_print_only_accepted_parts_from_an_accepted_quote(): void
+    public function test_charge_client_can_view_all_parts_and_client_decisions_from_accepted_quotes(): void
     {
         $charge = User::factory()->create(['role' => 'charge_client', 'siege' => 'SGK']);
         $client = Client::create([
@@ -64,10 +64,15 @@ class FichePiecesMagasinierTest extends TestCase
                 ->where('fiche.numero', 'FP-OT-'.$dossier->id)
                 ->where('fiche.dossier.numero_ot', 'SGK-001')
                 ->where('fiche.client.nom', 'Kone Awa')
-                ->has('fiche.articles', 1)
+                ->has('fiche.articles', 3)
                 ->where('fiche.articles.0.reference', 'PLQ-1')
                 ->where('fiche.articles.0.designation', 'Plaquettes de frein')
-                ->where('fiche.articles.0.quantite', 2));
+                ->where('fiche.articles.0.quantite', 2)
+                ->where('fiche.articles.0.acceptee', true)
+                ->where('fiche.articles.1.reference', 'FLT-1')
+                ->where('fiche.articles.1.acceptee', false)
+                ->where('fiche.articles.2.designation', 'Main-d’œuvre')
+                ->where('fiche.articles.2.type', 'main_d_oeuvre'));
 
         $devis->lignes()->where('reference_piece', 'PLQ-1')->update([
             'designation' => 'Plaquettes renforcées',
@@ -97,10 +102,10 @@ class FichePiecesMagasinierTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('fiche.devis_ids', [$devis->id, $complement->id])
-                ->has('fiche.articles', 2)
+                ->has('fiche.articles', 4)
                 ->where('fiche.articles.0.designation', 'Plaquettes renforcées')
                 ->where('fiche.articles.0.quantite', 4)
-                ->where('fiche.articles.1.designation', 'Filtre à air'));
+                ->where('fiche.articles.3.designation', 'Filtre à air'));
 
         $this->actingAs($charge)
             ->get(route('administration.devis.acceptes'))
@@ -108,9 +113,17 @@ class FichePiecesMagasinierTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->where('dossiers.0.devis_complements.0.id', $complement->id)
                 ->where('dossiers.0.devis_complements.0.lignes.0.designation', 'Filtre à air'));
+
+        $administratif = User::factory()->create(['role' => 'administratif', 'siege' => 'SGK']);
+        $this->actingAs($administratif)
+            ->get(route('administration.devis.fiche-pieces', $dossier->id))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Administration/FichePiecesMagasinier')
+                ->has('fiche.articles', 4));
     }
 
-    public function test_fiche_is_limited_to_charge_client_or_admin_and_accepted_quotes(): void
+    public function test_fiche_is_limited_to_quote_roles_and_accepted_quotes(): void
     {
         $client = Client::create(['nom' => 'Test', 'prenom' => 'Client', 'telephone' => '0700000000']);
         $vehicule = Vehicule::create([
@@ -143,7 +156,7 @@ class FichePiecesMagasinierTest extends TestCase
             'is_accepted' => true,
         ]);
 
-        $otherRole = User::factory()->create(['role' => 'administratif', 'siege' => 'SGK']);
+        $otherRole = User::factory()->create(['role' => 'mecanicien', 'siege' => 'SGK']);
         $this->actingAs($otherRole)
             ->get(route('administration.devis.fiche-pieces', $dossier->id))
             ->assertForbidden();

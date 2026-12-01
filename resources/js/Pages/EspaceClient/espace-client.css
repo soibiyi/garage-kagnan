@@ -196,10 +196,11 @@
 .ec .quote-line-excluded{opacity:.5}
 .ec .quote-subfamily{display:block;color:var(--mut);font-size:.8rem}
 .ec .quote-actions{display:flex;justify-content:flex-end;margin-top:1rem}
-.ec .quote-totals{display:grid;gap:.45rem;max-width:460px;margin:1rem 0 0 auto}
-.ec .quote-totals>div{display:flex;justify-content:space-between;gap:1rem;padding:.4rem .7rem;border-radius:var(--r);background:var(--bg)}
-.ec .quote-totals .quote-grand-total{background:var(--ink);color:#fff;font-weight:700}
-.ec .quote-grand-total strong{font:700 1.4rem 'Barlow Condensed',sans-serif}
+.ec .quote-totals{display:grid;gap:0;width:min(18rem,100%);margin:0 0 0 auto;overflow:hidden;border:1px solid #111827;border-radius:.5rem;font-size:.72rem}
+.ec .quote-totals>div{display:flex;justify-content:space-between;gap:1rem;padding:.25rem .75rem;border-bottom:1px solid #d1d5db;background:#fff}
+.ec .quote-totals>div:nth-child(odd){background:#f9fafb}
+.ec .quote-totals .quote-grand-total{padding:.35rem .75rem;border-bottom:0;background:#e5e7eb;color:#111827;font-weight:900}
+.ec .quote-grand-total strong{color:var(--red);font:900 .95rem 'Barlow',sans-serif}
 
 /* ---------- Tablette et plus ---------- */
 @media(min-width:640px){

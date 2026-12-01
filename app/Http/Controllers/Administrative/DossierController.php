@@ -810,7 +810,7 @@ class DossierController extends Controller
     public function fichePiecesMagasinier(Intervention $dossier)
     {
         $user = auth()->user();
-        abort_unless(in_array($user->role, ['admin', 'charge_client'], true), 403);
+        abort_unless(in_array($user->role, ['admin', 'administratif', 'charge_client'], true), 403);
         $this->autoriser($dossier);
 
         $dossier->load(['vehicule.client', 'devis.lignes', 'devisComplements.lignes']);
@@ -824,13 +824,12 @@ class DossierController extends Controller
 
         $articles = $devisAcceptes
             ->flatMap(fn (Devis $devis) => $devis->lignes
-                ->filter(fn (LigneDevis $ligne) => $ligne->is_accepted && (
-                    $ligne->type === 'piece' || filled($ligne->reference_piece)
-                ))
                 ->map(fn (LigneDevis $ligne) => [
                     'reference' => $ligne->reference_piece,
                     'designation' => $ligne->designation,
+                    'type' => $ligne->type,
                     'quantite' => $ligne->quantite,
+                    'acceptee' => (bool) $ligne->is_accepted,
                 ]))
             ->values();
 
