@@ -134,7 +134,7 @@ onBeforeUnmount(() => window.clearInterval(pollTimer))
           </a>
           <span v-else class="portal-chat-contact-missing">Numéro non renseigné par le garage</span>
         </template>
-        <span v-else class="portal-chat-contact-missing">Aucun chargé client n’est encore rattaché à votre dossier.</span>
+        <span v-else class="portal-chat-contact-missing">Un chargé client vous sera rattaché dès sa première réponse.</span>
       </div>
     </div>
 
