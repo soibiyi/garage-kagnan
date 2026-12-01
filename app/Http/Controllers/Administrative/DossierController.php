@@ -336,7 +336,11 @@ class DossierController extends Controller
             && ($devis->is_complementaire || $dossier->statut === 'attente_accord');
 
         $accepte = $devis->statut === 'accepte'
-            && ($devis->is_complementaire || $dossier->statut === 'accepte');
+            && (
+                $devis->is_complementaire
+                || $dossier->statut === 'accepte'
+                || ($this->estAdmin() && $this->aDejaUnPaiement($dossier))
+            );
 
         abort_unless($enAttente || $accepte, 403, 'Ce devis ne peut plus être modifié.');
 

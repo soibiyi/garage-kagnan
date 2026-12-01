@@ -14,7 +14,7 @@ const props = defineProps({
 // Seul l'admin modifie une facture (devis accepté) ; possible même après un versement
 const pageInertia = usePage();
 const peutModifierFacture = computed(() =>
-    pageInertia.props.auth?.user?.role === 'admin' && props.dossier?.statut === 'accepte' && !!props.dossier?.devis
+    pageInertia.props.auth?.user?.role === 'admin' && !!props.dossier?.devis
 );
 const estAdmin = computed(() => pageInertia.props.auth?.user?.role === 'admin');
 

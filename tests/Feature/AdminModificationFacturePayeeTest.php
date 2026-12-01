@@ -148,6 +148,37 @@ class AdminModificationFacturePayeeTest extends TestCase
                 ->where('resume.reste', 90000));
     }
 
+    public function test_superadmin_can_modify_a_fully_paid_invoice_after_the_dossier_is_delivered(): void
+    {
+        $this->actingAs($this->admin)
+            ->post(route('administration.factures.encaisser', $this->dossier->id), [
+                'montant' => 40000,
+                'mode_paiement' => 'Especes',
+                'date_paiement' => now()->toDateString(),
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->dossier->update(['statut' => 'livre']);
+        $superadmin = User::factory()->create(['role' => 'admin', 'is_superadmin' => true]);
+
+        $this->actingAs($superadmin)
+            ->get(route('administration.devis.edit', $this->dossier->id))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('modeEdition', true));
+
+        $this->actingAs($superadmin)
+            ->put(route('administration.devis.update', $this->dossier->id), [
+                'lignes' => [$this->ligne('Vidange', 120000)],
+                'petite_fourniture_active' => false,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $facture = Facture::where('intervention_id', $this->dossier->id)->firstOrFail();
+        $this->assertEquals(120000, (float) $facture->montant_total);
+        $this->assertEquals(100000, (float) $facture->montant_paye);
+        $this->assertSame('partiellement_payee', $facture->statut);
+    }
+
     public function test_admin_can_update_small_supplies_while_editing_an_accepted_quote(): void
     {
         $devis = $this->dossier->fresh()->devis;

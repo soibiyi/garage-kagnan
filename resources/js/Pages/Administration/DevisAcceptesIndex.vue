@@ -13,9 +13,17 @@ const page = usePage();
 // L'admin peut encore modifier une facture déjà payée en partie
 const peutExporterDevis = computed(() => ['admin', 'administratif'].includes(page.props.auth?.user?.role));
 const estChargeClient = computed(() => page.props.auth?.user?.role === 'charge_client');
+const estAdmin = computed(() => page.props.auth?.user?.role === 'admin');
 const dossierAvecDevisAccepte = (dossier) =>
     dossier.devis?.statut === 'accepte'
     || dossier.devis_complements?.some((devis) => devis.statut === 'accepte');
+
+const typeFiltre = ref('tous');
+const dossiersFiltres = computed(() => props.dossiers.filter((dossier) => {
+    if (typeFiltre.value === 'directs') return dossier.circuit === 'devis_direct';
+    if (typeFiltre.value === 'normaux') return dossier.circuit !== 'devis_direct';
+    return true;
+}));
 
 // Suppression totale du devis validé (admin) avec ses devis complémentaires
 const supprimerDevis = (dossier) => {
@@ -117,13 +125,32 @@ const backText = computed(() => {
                 </div>
 
                 <div class="bg-white shadow-xl shadow-gray-200/50 rounded-2xl overflow-hidden border border-gray-100 p-6">
-                    
-                    <div v-if="dossiers.length === 0" class="text-center py-16">
+                    <div class="mb-5 flex flex-wrap gap-2" role="group" aria-label="Filtrer les devis acceptés">
+                        <button
+                            v-for="filtre in [
+                                { valeur: 'directs', libelle: 'Devis directs' },
+                                { valeur: 'normaux', libelle: 'Devis normaux' },
+                                { valeur: 'tous', libelle: 'Tous' },
+                            ]"
+                            :key="filtre.valeur"
+                            type="button"
+                            :aria-pressed="typeFiltre === filtre.valeur"
+                            @click="typeFiltre = filtre.valeur"
+                            class="rounded-lg border px-4 py-2 text-xs font-bold transition"
+                            :class="typeFiltre === filtre.valeur
+                                ? 'border-[#E11D48] bg-rose-50 text-[#E11D48]'
+                                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'"
+                        >
+                            {{ filtre.libelle }}
+                        </button>
+                    </div>
+
+                    <div v-if="dossiersFiltres.length === 0" class="text-center py-16">
                         <div class="w-12 h-12 rounded-full bg-gray-50 border border-gray-200 flex items-center justify-center text-gray-400 mx-auto mb-3">
                             <i class="fa-solid fa-folder-closed text-xl"></i>
                         </div>
                         <h3 class="text-sm font-bold text-gray-900 uppercase tracking-wider">Aucun devis validé</h3>
-                        <p class="text-xs text-gray-500 mt-1">Aucun devis validé ne correspond à votre recherche.</p>
+                        <p class="text-xs text-gray-500 mt-1">Aucun devis validé ne correspond à ce filtre ou à votre recherche.</p>
                     </div>
 
                     <div v-else class="overflow-x-auto">
@@ -137,7 +164,7 @@ const backText = computed(() => {
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-200/60">
-                                <tr v-for="dossier in dossiers" :key="dossier.id" class="hover:bg-gray-50/80 transition-colors">
+                                <tr v-for="dossier in dossiersFiltres" :key="dossier.id" class="hover:bg-gray-50/80 transition-colors">
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <div class="font-bold text-gray-900 flex items-center gap-2 uppercase">
                                             <i class="fa-solid fa-car text-gray-400 text-[11px]"></i>
@@ -167,31 +194,6 @@ const backText = computed(() => {
                                                 <span>Fiche magasinier</span>
                                             </Link>
 
-                                            <!-- Modifiable tant qu'aucun paiement n'a été enregistré ; ensuite par l'admin seulement -->
-                                            <template v-if="!dossier.a_paiement || estAdmin">
-                                                <Link
-                                                    :href="route('administration.devis.edit', dossier.id)"
-                                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 font-bold uppercase tracking-wider rounded-lg shadow-sm transition text-[11px]"
-                                                    :class="dossier.a_paiement
-                                                        ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300'
-                                                        : 'bg-white hover:bg-gray-50 text-gray-700 border border-gray-300'"
-                                                    :title="dossier.a_paiement
-                                                        ? 'Facture déjà payée en partie : ajouter ou retirer des éléments (réservé à l’administrateur)'
-                                                        : 'Ajouter ou supprimer des lignes, cocher ou décocher les choix du client'"
-                                                >
-                                                    <i class="fa-solid text-[10px]" :class="dossier.a_paiement ? 'fa-user-shield' : 'fa-pen'"></i>
-                                                    <span>Modifier</span>
-                                                </Link>
-                                            </template>
-                                            <span
-                                                v-else
-                                                class="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-100 text-gray-500 border border-gray-200 font-bold uppercase tracking-wider rounded-lg text-[10px]"
-                                                title="Un paiement a déjà été enregistré : ce devis ne peut plus être modifié"
-                                            >
-                                                <i class="fa-solid fa-lock text-[10px]"></i>
-                                                <span>Paiement enregistré</span>
-                                            </span>
-
                                             <button
                                                 v-if="estAdmin && dossier.devis"
                                                 type="button"
@@ -201,6 +203,31 @@ const backText = computed(() => {
                                             >
                                                 <i class="fa-solid fa-trash text-[10px]"></i>
                                             </button>
+
+                                            <!-- Toute personne autorisée à créer des devis peut modifier avant paiement ; ensuite, admin uniquement. -->
+                                            <template v-if="!dossier.a_paiement || estAdmin">
+                                                <Link
+                                                    :href="route('administration.devis.edit', dossier.id)"
+                                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 font-bold uppercase tracking-wider rounded-lg shadow-sm transition text-[11px]"
+                                                    :class="dossier.a_paiement
+                                                        ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300'
+                                                        : 'bg-white hover:bg-gray-50 text-gray-700 border border-gray-300'"
+                                                    :title="dossier.a_paiement
+                                                        ? 'Facture déjà payée : modification réservée à l’administrateur'
+                                                        : 'Modifier le devis'"
+                                                >
+                                                    <i class="fa-solid text-[10px]" :class="dossier.a_paiement ? 'fa-user-shield' : 'fa-pen'"></i>
+                                                    <span>Modifier</span>
+                                                </Link>
+                                            </template>
+                                            <span
+                                                v-else
+                                                class="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-100 text-gray-500 border border-gray-200 font-bold uppercase tracking-wider rounded-lg text-[10px]"
+                                                title="Un paiement a déjà été enregistré : modification réservée à l’administrateur"
+                                            >
+                                                <i class="fa-solid fa-lock text-[10px]"></i>
+                                                <span>Paiement enregistré</span>
+                                            </span>
 
                                             <Link
                                                 :href="route('administration.facturation.show', dossier.id)"
