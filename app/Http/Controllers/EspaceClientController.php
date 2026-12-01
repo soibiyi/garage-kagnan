@@ -626,7 +626,14 @@ public function chat(Request $request, Client $client)
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
 
+        $client->load('chargeClientRattache.user:id,name,telephone');
+        $chargeClient = $client->chargeClientRattache?->user;
+
         return response()->json([
+            'charge_client' => $chargeClient ? [
+                'name' => $chargeClient->name,
+                'telephone' => $chargeClient->telephone,
+            ] : null,
             'messages' => $messages->map(fn (ClientPortalMessage $message) => [
                 'id' => $message->id,
                 'sender_type' => $message->sender_type,

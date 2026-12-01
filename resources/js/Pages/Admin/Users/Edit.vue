@@ -20,6 +20,7 @@ const props = defineProps({
 // Initialisation du formulaire avec les données actuelles de l'utilisateur
 const form = useForm({
     name: props.user.name,
+    telephone: props.user.telephone || '',
     email: props.user.email,
     password: '',
     role: props.user.role,
@@ -87,6 +88,26 @@ const submit = () => {
               />
             </div>
             <p v-if="form.errors.name" class="mt-1 text-xs text-red-600 font-medium">{{ form.errors.name }}</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider mb-2 text-gray-700">
+              Téléphone professionnel
+              <span v-if="form.role === 'charge_client'" class="text-red-500">*</span>
+            </label>
+            <input
+              type="tel"
+              v-model="form.telephone"
+              :required="form.role === 'charge_client'"
+              autocomplete="tel"
+              placeholder="Ex. : +225 07 00 00 00 00"
+              class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-800 placeholder-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C8102E]/20 focus:border-[#C8102E] transition"
+              :class="{ 'border-red-500 focus:ring-red-200': form.errors.telephone }"
+            />
+            <p v-if="form.role === 'charge_client'" class="mt-1 text-[11px] text-gray-500">
+              Ce numéro sera visible par les clients qui vous sont rattachés.
+            </p>
+            <p v-if="form.errors.telephone" class="mt-1 text-xs text-red-600 font-medium">{{ form.errors.telephone }}</p>
           </div>
 
           <!-- Adresse Email -->

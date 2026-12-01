@@ -230,7 +230,10 @@ const submitDevis = () => {
     }));
 
     if (modeModification.value) {
-        form.put(route('administration.devis.update', props.dossier.id), {
+        const routeModification = props.dossier.circuit === 'devis_direct'
+            ? 'administration.devis.directs.update'
+            : 'administration.devis.update';
+        form.put(route(routeModification, props.dossier.id), {
             preserveScroll: true,
         });
         return;
@@ -258,7 +261,12 @@ const submitDevis = () => {
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <div class="flex items-center gap-3 text-xs text-slate-500">
-                        <Link :href="modeModification ? route('administration.facturation.index') : (complementaire ? route('administration.facturation.show', dossier.id) : route('administration.dossiers.index'))" class="hover:text-slate-900 transition flex items-center gap-1.5">
+                        <Link
+                            :href="modeModification
+                                ? (dossier.circuit === 'devis_direct' ? route('administration.devis.directs.index') : route('administration.facturation.index'))
+                                : (complementaire ? route('administration.facturation.show', dossier.id) : route('administration.dossiers.index'))"
+                            class="hover:text-slate-900 transition flex items-center gap-1.5"
+                        >
                             <i class="fa-solid fa-arrow-left"></i>
                             <span>Retour aux dossiers</span>
                         </Link>

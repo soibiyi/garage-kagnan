@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Client;
 use App\Models\ClientPortalMessage;
+use App\Models\InteractionClient;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -86,8 +87,16 @@ class EspaceClientPortalRequestTest extends TestCase
     {
         $client = $this->registerClient('0700000204');
         $staff = User::factory()->create([
+            'name' => 'Awa Koné',
+            'telephone' => '+225 07 00 00 00 00',
             'role' => 'charge_client',
             'siege' => 'SGK',
+        ]);
+        InteractionClient::create([
+            'client_id' => $client->id,
+            'user_id' => $staff->id,
+            'type' => 'appel',
+            'objet' => 'Prise en charge du client',
         ]);
 
         $this->postJson('/espace-client/api/messages', [
@@ -105,6 +114,8 @@ class EspaceClientPortalRequestTest extends TestCase
 
         $this->getJson('/espace-client/api/messages')
             ->assertOk()
+            ->assertJsonPath('charge_client.name', 'Awa Koné')
+            ->assertJsonPath('charge_client.telephone', '+225 07 00 00 00 00')
             ->assertJsonCount(2, 'messages')
             ->assertJsonPath('messages.0.message', 'Bonjour, où en est mon véhicule ?')
             ->assertJsonPath('messages.1.message', 'Votre véhicule est en cours de diagnostic.');
@@ -122,6 +133,7 @@ class EspaceClientPortalRequestTest extends TestCase
 
         $this->getJson('/espace-client/api/messages')
             ->assertOk()
+            ->assertJsonPath('charge_client', null)
             ->assertJsonCount(0, 'messages');
 
         $this->assertDatabaseHas('client_portal_messages', [

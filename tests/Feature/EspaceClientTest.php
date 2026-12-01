@@ -13,8 +13,8 @@ class EspaceClientTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('EspaceClient/Index')
-                ->where('sieges.SGK', 'Siège Garage Kagnan')
-                ->where('sieges.ZGK', 'Zone Industrielle Garage Kagnan')
+                ->where('sieges.SGK', 'Garage Kagnan (Terminus 27, Yopougon)')
+                ->where('sieges.ZGK', 'Garage Kagnan (Yopougon Zone Industrielle)')
                 ->where('sieges.YGK', 'Yamoussoukro Garage Kagnan'));
         $this->get('/espace-client/tableau-de-bord')->assertOk();
     }
