@@ -3,8 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
-use App\Models\InteractionClient;
-use App\Models\Intervention;
 use App\Models\User;
 use App\Models\Vehicule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -134,7 +132,7 @@ class EspaceClientAuthenticationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('client.identifier', $client->portal_identifier)
             ->assertJsonPath('client.siege.code', 'SGK')
-            ->assertJsonPath('client.siege.nom', 'Garage Kagnan (Terminus 27, Yopougon)')
+            ->assertJsonPath('client.siege.nom', 'Siège Garage Kagnan')
             ->assertJsonCount(0, 'client.vehicules');
     }
 
@@ -166,107 +164,6 @@ class EspaceClientAuthenticationTest extends TestCase
             'expiration_assurance' => '2027-06-30',
             'expiration_sicta' => '2027-09-30',
         ]);
-    }
-
-    public function test_signup_reuses_existing_portal_credentials_to_keep_history_and_messages(): void
-    {
-        $client = Client::create([
-            'prenom' => 'Awa',
-            'nom' => 'Koné',
-            'telephone' => '0700000300',
-            'siege' => 'SGK',
-        ]);
-        $vehicle = $client->vehicules()->create([
-            'immatriculation' => 'LINK-CLIENT-001',
-            'marque' => 'Toyota',
-            'modele' => 'Hilux',
-        ]);
-        Intervention::create([
-            'vehicule_id' => $vehicle->id,
-            'numero_ot' => 'SGK-LINK-001',
-            'date_reception' => '2026-11-08',
-            'kilometrage' => 125000,
-            'statut' => 'livre',
-            'siege' => 'SGK',
-        ]);
-        $chargeClient = User::factory()->create([
-            'role' => 'charge_client',
-            'siege' => 'SGK',
-        ]);
-        InteractionClient::create([
-            'client_id' => $client->id,
-            'user_id' => $chargeClient->id,
-            'type' => 'attribution',
-        ]);
-
-        $temporaryPassword = $client->temporaryPortalPassword();
-        $this->postJson('/espace-client/inscription', [
-            'prenom' => 'AWA',
-            'nom' => 'KONÉ',
-            'telephone' => '07 00-00-03-00',
-            'siege' => 'SGK',
-            'password' => 'MotDePasseSolide2026',
-            'password_confirmation' => 'MotDePasseSolide2026',
-        ])->assertStatus(409)
-            ->assertJsonPath('message', 'Un dossier existe déjà pour ces coordonnées. Connectez-vous avec les identifiants provisoires remis par le garage, ou contactez votre chargé client pour récupérer l’accès.');
-
-        $this->assertDatabaseCount('clients', 1);
-        $this->postJson('/espace-client/connexion', [
-            'identifier' => $client->portal_identifier,
-            'password' => $temporaryPassword,
-        ])->assertOk()->assertJson(['must_change_password' => true]);
-        $this->patchJson('/espace-client/api/mot-de-passe', [
-            'current_password' => $temporaryPassword,
-            'password' => 'MotDePasseSolide2026',
-            'password_confirmation' => 'MotDePasseSolide2026',
-        ])->assertNoContent();
-
-        $this->getJson('/espace-client/api/me')
-            ->assertOk()
-            ->assertJsonPath('client.id', $client->id)
-            ->assertJsonPath('client.vehicules.0.id', $vehicle->id)
-            ->assertJsonPath('client.vehicules.0.interventions.0.numero_ot', 'SGK-LINK-001');
-
-        $this->actingAs($chargeClient)
-            ->postJson("/suivi-client/clients/{$client->id}/portail/messages", [
-                'message' => 'Votre véhicule est prêt.',
-            ])->assertCreated();
-
-        auth()->logout();
-
-        $this->getJson('/espace-client/api/messages')
-            ->assertOk()
-            ->assertJsonPath('messages.0.message', 'Votre véhicule est prêt.');
-        $this->assertDatabaseCount('client_portal_messages', 1);
-    }
-
-    public function test_signup_cannot_replace_an_existing_portal_account(): void
-    {
-        $client = Client::create([
-            'prenom' => 'Awa',
-            'nom' => 'Koné',
-            'telephone' => '0700000301',
-            'siege' => 'SGK',
-        ]);
-        $existingPassword = 'AncienMotDePasse2026';
-        $client->forceFill([
-            'portal_password' => Hash::make($existingPassword),
-            'portal_password_change_required' => false,
-            'portal_registered' => true,
-        ])->save();
-
-        $this->postJson('/espace-client/inscription', [
-            'prenom' => 'Awa',
-            'nom' => 'Koné',
-            'telephone' => '0700000301',
-            'siege' => 'SGK',
-            'password' => 'NouveauMotDePasse2026',
-            'password_confirmation' => 'NouveauMotDePasse2026',
-        ])->assertStatus(409)
-            ->assertJsonPath('message', 'Un dossier existe déjà pour ces coordonnées. Connectez-vous avec les identifiants provisoires remis par le garage, ou contactez votre chargé client pour récupérer l’accès.');
-
-        $this->assertDatabaseCount('clients', 1);
-        $this->assertTrue(Hash::check($existingPassword, $client->fresh()->portal_password));
     }
 
     public function test_client_cannot_add_a_vehicle_without_its_vin_and_expiration_dates(): void
@@ -337,8 +234,8 @@ class EspaceClientAuthenticationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('ChargeClient/ClientsIndex')
-                ->where('orphelins.0.id', $client->id)
-                ->where('orphelins.0.portal_registered', true));
+                ->where('clients.0.id', $client->id)
+                ->where('clients.0.portal_registered', true));
 
         $this->get("/suivi-client/clients/{$client->id}")
             ->assertOk()

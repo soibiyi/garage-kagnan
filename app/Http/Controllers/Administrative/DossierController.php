@@ -402,15 +402,6 @@ class DossierController extends Controller
         ]);
     }
 
-    public function editDevisDirect(Intervention $dossier)
-    {
-        abort_unless($this->estAdmin(), 403);
-        abort_unless($dossier->circuit === 'devis_direct', 404);
-        abort_unless($dossier->devis()->exists(), 404);
-
-        return $this->editDevis(request(), $dossier);
-    }
-
     // MODIFICATION : remplace les lignes du devis, le statut du dossier ne change pas
     public function updateDevis(Request $request, Intervention $dossier)
     {
@@ -472,26 +463,11 @@ class DossierController extends Controller
             );
         }
 
-        if ($dossier->circuit === 'devis_direct') {
-            return $this->redirectApresAction(
-                'Devis direct modifié avec succès.',
-                'administration.devis.directs.index'
-            );
-        }
-
         if ($etaitAccepte) {
             return $this->redirectApresAction('Devis modifié avec succès.', 'administration.devis.acceptes');
         }
 
         return $this->redirectApresAction('Devis modifié avec succès.');
-    }
-
-    public function updateDevisDirect(Request $request, Intervention $dossier)
-    {
-        abort_unless($this->estAdmin(), 403);
-        abort_unless($dossier->circuit === 'devis_direct', 404);
-
-        return $this->updateDevis($request, $dossier);
     }
 
     /**

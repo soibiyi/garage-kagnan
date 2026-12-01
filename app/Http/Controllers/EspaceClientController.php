@@ -16,9 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class EspaceClientController extends Controller
@@ -131,32 +129,6 @@ public function chat(Request $request, Client $client)
         ]);
     }
 
-    private function clientCorrespondantInscription(array $validated): ?Client
-    {
-        $telephone = preg_replace('/\D+/', '', $validated['telephone']);
-        if ($telephone === '') {
-            return null;
-        }
-
-        $telephoneNormaliseSql = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(telephone, ' ', ''), '+', ''), '-', ''), '(', ''), ')', ''), '.', '')";
-        $clients = Client::query()
-            ->whereRaw("{$telephoneNormaliseSql} = ?", [$telephone])
-            ->get(['id', 'nom', 'prenom', 'telephone', 'siege', 'email', 'portal_registered', 'status', 'banned_at'])
-            ->filter(fn (Client $client) =>
-                Str::lower(Str::squish($client->prenom)) === Str::lower(Str::squish($validated['prenom']))
-                && Str::lower(Str::squish($client->nom)) === Str::lower(Str::squish($validated['nom']))
-            )
-            ->values();
-
-        if ($clients->count() > 1) {
-            throw ValidationException::withMessages([
-                'telephone' => 'Plusieurs dossiers correspondent à ces coordonnées. Contactez le garage pour rattacher votre compte.',
-            ]);
-        }
-
-        return $clients->first();
-    }
-
     public function register(Request $request)
     {
         $validated = $request->validate([
@@ -174,18 +146,6 @@ public function chat(Request $request, Client $client)
             'vehicle_expiration_assurance' => ['nullable', 'required_if:add_vehicle,1', 'required_with:vehicle_marque,vehicle_modele,vehicle_immatriculation,vehicle_vin,vehicle_expiration_sicta', 'date'],
             'vehicle_expiration_sicta' => ['nullable', 'required_if:add_vehicle,1', 'required_with:vehicle_marque,vehicle_modele,vehicle_immatriculation,vehicle_vin,vehicle_expiration_assurance', 'date'],
         ]);
-
-        $clientExistant = $this->clientCorrespondantInscription($validated);
-
-        if ($clientExistant?->isBanni()) {
-            abort(403, 'L’inscription n’est pas possible avec ces coordonnées. Contactez le garage.');
-        }
-
-        if ($clientExistant) {
-            return response()->json([
-                'message' => 'Un dossier existe déjà pour ces coordonnées. Connectez-vous avec les identifiants provisoires remis par le garage, ou contactez votre chargé client pour récupérer l’accès.',
-            ], 409);
-        }
 
         $client = DB::transaction(function () use ($validated) {
             $client = new Client;
@@ -666,14 +626,7 @@ public function chat(Request $request, Client $client)
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
 
-        $client->load('chargeClientRattache.user:id,name,telephone');
-        $chargeClient = $client->chargeClientRattache?->user;
-
         return response()->json([
-            'charge_client' => $chargeClient ? [
-                'name' => $chargeClient->name,
-                'telephone' => $chargeClient->telephone,
-            ] : null,
             'messages' => $messages->map(fn (ClientPortalMessage $message) => [
                 'id' => $message->id,
                 'sender_type' => $message->sender_type,

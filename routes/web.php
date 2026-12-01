@@ -270,8 +270,6 @@ Route::middleware(['auth'])->prefix('administration')->name('administration.')->
     Route::get('/devis-directs', [DossierController::class, 'devisDirectIndex'])->name('devis.directs.index');
     Route::get('/devis-directs/create', [DossierController::class, 'devisDirectCreate'])->name('devis.directs.create');
     Route::post('/devis-directs', [DossierController::class, 'storeDevisDirect'])->name('devis.directs.store');
-    Route::get('/devis-directs/{dossier}/modifier', [DossierController::class, 'editDevisDirect'])->name('devis.directs.edit');
-    Route::put('/devis-directs/{dossier}', [DossierController::class, 'updateDevisDirect'])->name('devis.directs.update');
 
     Route::get('/dossiers/{dossier}/rechercher-pieces', [DossierController::class, 'rechercherPieces'])->name('dossiers.rechercher-pieces');
     Route::get('/devis-directs/rechercher-pieces', [DossierController::class, 'rechercherPieces'])->name('devis.directs.rechercher-pieces');

@@ -225,14 +225,6 @@ onUnmounted(() => {
                                         </span>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right font-medium">
-                                        <Link
-                                            v-if="$page.props.auth?.user?.role === 'admin'"
-                                            :href="route('administration.devis.directs.edit', dossier.id)"
-                                            class="mr-2 inline-flex items-center gap-1 rounded-lg bg-amber-50 px-3 py-1.5 text-amber-800 transition hover:bg-amber-100"
-                                        >
-                                            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
-                                            Modifier les pièces
-                                        </Link>
                                         <Link 
                                             :href="route('administration.facturation.show', dossier.id)" 
                                             class="text-indigo-600 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition"

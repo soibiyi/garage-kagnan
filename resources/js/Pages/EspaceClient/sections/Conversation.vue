@@ -15,7 +15,6 @@ const props = defineProps({
 })
 
 const messages = ref([])
-const chargeClient = ref(null)
 const draft = ref('')
 const error = ref('')
 const loading = ref(true)
@@ -50,7 +49,6 @@ async function fetchMessages(initial = false) {
   try {
     const params = afterId ? { after_id: afterId } : {}
     const { data } = await axios.get(endpoint, { params })
-    if (props.audience === 'client') chargeClient.value = data.charge_client
     if (initial) messages.value = data.messages
     else if (data.messages.length) messages.value.push(...data.messages)
     error.value = ''
@@ -122,6 +120,7 @@ onBeforeUnmount(() => window.clearInterval(pollTimer))
       <span class="portal-chat-live"><i /> Direct</span>
     </header>
 
+<<<<<<< HEAD
     <div v-if="audience === 'client'" class="portal-chat-contact">
       <i class="fa-solid fa-user-tie" aria-hidden="true"></i>
       <div>
@@ -138,6 +137,8 @@ onBeforeUnmount(() => window.clearInterval(pollTimer))
       </div>
     </div>
 
+=======
+>>>>>>> parent of b15d8d5 (feat: ajout téléphone utilisateurs, modification devis direct et mises à jour espace client)
     <div ref="thread" class="portal-chat-thread" aria-live="polite">
       <template v-if="loading">
         <span class="portal-chat-sk" style="width:62%"></span>
@@ -192,14 +193,6 @@ onBeforeUnmount(() => window.clearInterval(pollTimer))
 /* Couleurs en dur : ce composant sert aussi côté personnel, hors de la classe .ec */
 .portal-chat{overflow:hidden;border:1px solid #e5e7eb;border-radius:1.1rem;background:#fff;box-shadow:0 1px 2px #0b0f190d,0 8px 20px -14px #0b0f1940}
 .portal-chat-header{display:flex;align-items:center;gap:.9rem;padding:1.1rem 1.3rem;border-bottom:1px solid #e5e7eb}
-.portal-chat-contact{display:flex;align-items:center;gap:.8rem;border-bottom:1px solid #e5e7eb;background:#fafafa;padding:.8rem 1.3rem;color:#374151}
-.portal-chat-contact>i{display:grid;flex:none;place-items:center;width:36px;height:36px;border-radius:50%;background:#fee2e2;color:#be123c}
-.portal-chat-contact>div{display:grid;gap:.15rem;min-width:0}
-.portal-chat-contact-label{color:#6b7280;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
-.portal-chat-contact strong{color:#0b0f19;font-size:.9rem}
-.portal-chat-contact a{display:inline-flex;align-items:center;gap:.4rem;width:fit-content;color:#be123c;font-size:.82rem;font-weight:700;text-decoration:none}
-.portal-chat-contact a:hover{text-decoration:underline}
-.portal-chat-contact-missing{color:#6b7280;font-size:.8rem}
 .portal-chat-icon{display:grid;flex:none;place-items:center;width:44px;height:44px;border-radius:.7rem;background:#0b0f19;color:#fff}
 .portal-chat-title{flex:1;min-width:0}
 .portal-chat-title h3{margin:0;color:#0b0f19;font-size:1.02rem;font-weight:800;line-height:1.25}

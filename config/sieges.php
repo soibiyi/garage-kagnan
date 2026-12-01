@@ -8,7 +8,7 @@
 | Pour ajouter un siège plus tard, il suffit d'ajouter une ligne ici.
 */
 return [
-    'SGK' => 'Garage Kagnan (Terminus 27, Yopougon)',
-    'ZGK' => 'Garage Kagnan (Yopougon Zone Industrielle)',
+    'SGK' => 'Siège Garage Kagnan',
+    'ZGK' => 'Zone Industrielle Garage Kagnan',
     'YGK' => 'Yamoussoukro Garage Kagnan',
 ];

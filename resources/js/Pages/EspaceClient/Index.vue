@@ -52,7 +52,7 @@ const guideTabs = [
 ]
 
 const faq = [
-  { q: 'Qui peut créer un compte ?', a: 'Tout client du Garage Kagnan. Indiquez votre prénom, votre nom, votre téléphone et le siège auquel vous souhaitez être rattaché. Si vous avez déjà un dossier, demandez à votre chargé client vos identifiants provisoires puis utilisez « Se connecter ». L’adresse email est facultative.' },
+  { q: 'Qui peut créer un compte ?', a: 'Tout client du Garage Kagnan. Il suffit d’indiquer votre prénom, votre nom, votre téléphone et le siège auquel vous souhaitez être rattaché. L’adresse email est facultative.' },
   { q: 'Dois-je ajouter un véhicule dès l’inscription ?', a: 'Non. L’ajout d’un véhicule est facultatif à la création du compte. Si vous le faites, le modèle, l’immatriculation, le VIN et les dates d’assurance et de SICTA sont obligatoires ; la marque est facultative.' },
   { q: 'Où trouver mon identifiant client ?', a: 'Votre identifiant client (de la forme GK-KEY-XXXXXX-ID-123) vous permet de vous reconnecter. Il est associé à votre dossier : notez-le et conservez-le. En cas de doute, demandez-le au garage.' },
   { q: 'J’ai reçu un mot de passe provisoire, que faire ?', a: 'Connectez-vous avec cet identifiant et ce mot de passe : le site vous demandera aussitôt de choisir votre mot de passe personnel (10 caractères minimum). Le mot de passe provisoire ne fonctionne qu’une seule fois.' },
@@ -164,8 +164,8 @@ async function register() {
     await axios.post(`${ROUTES.home}/inscription`, data)
     window.location.href = ROUTES.dashboard
   } catch (error) {
-    registrationError.value = Object.values(error.response?.data?.errors || {}).flat()[0]
-      || error.response?.data?.message
+    registrationError.value = error.response?.data?.message
+      || Object.values(error.response?.data?.errors || {}).flat()[0]
       || 'Impossible de créer votre compte. Réessayez.'
   } finally {
     busy.value = false

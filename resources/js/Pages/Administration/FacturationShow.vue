@@ -317,12 +317,7 @@ const submitValidation = () => {
             })),
             petite_fourniture_active: pfActive,
             petite_fourniture_montant: pfMontant,
-        })).put(route(
-            props.dossier.circuit === 'devis_direct'
-                ? 'administration.devis.directs.update'
-                : 'administration.devis.update',
-            props.dossier.id
-        ), {
+        })).put(route('administration.devis.update', props.dossier.id), {
             preserveScroll: true,
         });
         return;
