@@ -169,6 +169,15 @@ const submitEncaissement = () => {
     });
 };
 
+const annulerPaiement = (paiement) => {
+    if (!window.confirm(`Annuler le paiement de ${fmt(paiement.montant)} F ?`)) return;
+
+    router.delete(
+        route('administration.factures.paiements.annuler', [props.dossier.id, paiement.id]),
+        { preserveScroll: true },
+    );
+};
+
 const imprimer = () => {
     window.print();
 };
@@ -502,12 +511,13 @@ onUnmounted(() => {
                                     <th class="border-r border-gray-300 p-1 text-right">Montant</th>
                                     <th class="border-r border-gray-300 p-1 w-14">%</th>
                                     <th class="border-r border-gray-300 p-1">Mode</th>
-                                    <th class="p-1">Référence / Encaissé par</th>
+                                    <th class="border-r border-gray-300 p-1">Référence / Encaissé par</th>
+                                    <th v-if="estAdmin" class="p-1 w-20">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr v-if="!paiements || paiements.length === 0">
-                                    <td colspan="6" class="p-3 text-center text-gray-500 italic">Aucun versement enregistré.</td>
+                                    <td :colspan="estAdmin ? 7 : 6" class="p-3 text-center text-gray-500 italic">Aucun versement enregistré.</td>
                                 </tr>
                                 <tr v-for="(paiement, index) in paiements" :key="paiement.id" class="border-b border-gray-200 text-center">
                                     <td class="border-r border-gray-300 p-1">{{ index + 1 }}</td>
@@ -518,6 +528,16 @@ onUnmounted(() => {
                                     <td class="p-1 text-left">
                                         <span v-if="paiement.notes" class="font-mono">{{ paiement.notes }}</span>
                                         <span v-if="paiement.enregistre_par_nom" class="block text-[10px] text-gray-500">{{ paiement.enregistre_par_nom }}</span>
+                                    </td>
+                                    <td v-if="estAdmin" class="p-1 text-center">
+                                        <button
+                                            type="button"
+                                            @click="annulerPaiement(paiement)"
+                                            class="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 transition hover:bg-rose-100"
+                                        >
+                                            <i class="fa-solid fa-ban text-[9px]"></i>
+                                            Annuler
+                                        </button>
                                     </td>
                                 </tr>
                             </tbody>

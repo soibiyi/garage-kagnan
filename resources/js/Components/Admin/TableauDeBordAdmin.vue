@@ -140,6 +140,7 @@ const accesDevis = [
     { label: 'Devis validés', description: "Dossiers dont l'accord client a été enregistré.", icone: faClipboardCheck, href: route('administration.devis.acceptes') },
     { label: 'Devis direct', description: 'Création et gestion des devis directs (comptoir).', icone: faFileInvoiceDollar, href: route('administration.devis.directs.index') },
     { label: 'Historique des devis', description: "Vue d'ensemble de tous les services (acceptés / refusés).", icone: faClockRotateLeft, href: route('administration.devis.historique') },
+    { label: 'Factures & encaissements', description: 'Enregistrer les paiements, suivre les soldes et annuler les versements.', icone: faFileInvoiceDollar, href: route('administration.factures.index') },
 ];
 
 const accesSuivi = [

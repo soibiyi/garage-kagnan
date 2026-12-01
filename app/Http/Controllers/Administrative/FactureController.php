@@ -314,6 +314,45 @@ class FactureController extends Controller
     }
 
     /**
+     * Annule un versement (administrateur uniquement) et recalcule la facture.
+     */
+    public function annulerPaiement(Request $request, $id, Paiement $paiement)
+    {
+        abort_unless($request->user()->role === 'admin', 403, 'Seul un administrateur peut annuler un paiement.');
+
+        DB::transaction(function () use ($id, $paiement) {
+            $dossier = Intervention::duSiege()->lockForUpdate()->findOrFail($id);
+            $dossier->load(['devis.lignes', 'devisComplements.lignes']);
+
+            $facture = Facture::where('intervention_id', $dossier->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_unless($paiement->facture_id === $facture->id, 404);
+
+            $paiement->delete();
+
+            $nouveauPaye = (int) round((float) Paiement::where('facture_id', $facture->id)->sum('montant'));
+            $total = $this->totalAccepte($dossier);
+
+            $facture->forceFill([
+                'montant_total' => $total,
+                'montant_paye' => $nouveauPaye,
+                'statut' => $this->statutFacture($total, $nouveauPaye),
+            ]);
+
+            if ($nouveauPaye === 0) {
+                $facture->date_facture = null;
+                $facture->statut = 'impayee';
+            }
+
+            $facture->save();
+        });
+
+        return back()->with('success', 'Paiement annulé avec succès.');
+    }
+
+    /**
      * Supprime un devis direct.
      */
     public function destroy(Request $request, $id)

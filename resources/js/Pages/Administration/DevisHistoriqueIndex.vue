@@ -342,6 +342,13 @@ const groupesModal = computed(() => {
                 <div class="flex items-center gap-3">
                     <SiegeSwitcher v-if="siegeFiltre !== undefined" :current="siegeFiltre" />
                     <Link
+                        :href="route('administration.factures.index')"
+                        class="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl bg-[#0B0F19] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#E11D48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48]"
+                    >
+                        <i class="fa-solid fa-file-invoice-dollar text-[10px]"></i>
+                        <span>Factures & encaissements</span>
+                    </Link>
+                    <Link
                         :href="route('dashboard')"
                         class="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-xs font-bold text-gray-700 transition hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0B0F19]"
                     >

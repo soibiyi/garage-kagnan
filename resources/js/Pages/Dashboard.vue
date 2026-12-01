@@ -162,6 +162,7 @@ const vuesParRole = {
                     { label: 'Devis validés', description: "Dossiers dont l'accord client a été enregistré.", icone: 'fa-clipboard-check', href: route('administration.devis.acceptes') },
                     { label: 'Devis direct', description: 'Création et gestion des devis directs (comptoir).', icone: 'fa-file-invoice-dollar', href: route('administration.devis.directs.index') },
                     { label: 'Historique global des devis', description: "Vue d'ensemble de tous les services (acceptés / refusés).", icone: 'fa-clock-rotate-left', href: route('administration.devis.historique') },
+                    { label: 'Factures & encaissements', description: 'Consulter les factures, enregistrer les paiements et annuler les versements.', icone: 'fa-file-invoice-dollar', href: route('administration.factures.index') },
                 ],
             },
             {
