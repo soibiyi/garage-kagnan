@@ -393,41 +393,18 @@ class ChargeClientController extends Controller
             'message' => ['required', 'string', 'max:2000'],
         ]);
 
-        $user = auth()->user();
-        $message = DB::transaction(function () use ($client, $validated, $user) {
-            $client = Client::query()->lockForUpdate()->findOrFail($client->id);
-            $this->autoriserClientPortail($client);
-
-            if ($user->role === 'charge_client') {
-                $dejaRattache = InteractionClient::query()
-                    ->where('client_id', $client->id)
-                    ->whereHas('user', fn ($query) => $query->where('role', 'charge_client'))
-                    ->exists();
-
-                if (!$dejaRattache) {
-                    InteractionClient::create([
-                        'client_id' => $client->id,
-                        'user_id' => $user->id,
-                        'type' => 'autre',
-                        'objet' => 'Premier échange via l’espace client',
-                        'notes' => trim($validated['message']),
-                    ]);
-                }
-            }
-
-            return ClientPortalMessage::create([
-                'client_id' => $client->id,
-                'user_id' => $user->id,
-                'sender_type' => 'staff',
-                'message' => trim($validated['message']),
-            ]);
-        });
+        $message = ClientPortalMessage::create([
+            'client_id' => $client->id,
+            'user_id' => auth()->id(),
+            'sender_type' => 'staff',
+            'message' => trim($validated['message']),
+        ]);
 
         return response()->json([
             'message' => [
                 'id' => $message->id,
                 'sender_type' => $message->sender_type,
-                'sender_name' => $user->name,
+                'sender_name' => auth()->user()->name,
                 'message' => $message->message,
                 'created_at' => $message->created_at,
             ],

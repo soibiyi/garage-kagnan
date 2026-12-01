@@ -120,25 +120,6 @@ onBeforeUnmount(() => window.clearInterval(pollTimer))
       <span class="portal-chat-live"><i /> Direct</span>
     </header>
 
-<<<<<<< HEAD
-    <div v-if="audience === 'client'" class="portal-chat-contact">
-      <i class="fa-solid fa-user-tie" aria-hidden="true"></i>
-      <div>
-        <span class="portal-chat-contact-label">Votre chargé client</span>
-        <template v-if="chargeClient">
-          <strong>{{ chargeClient.name }}</strong>
-          <a v-if="chargeClient.telephone" :href="`tel:${chargeClient.telephone}`">
-            <i class="fa-solid fa-phone" aria-hidden="true"></i>
-            {{ chargeClient.telephone }}
-          </a>
-          <span v-else class="portal-chat-contact-missing">Numéro non renseigné par le garage</span>
-        </template>
-        <span v-else class="portal-chat-contact-missing">Un chargé client vous sera rattaché dès sa première réponse.</span>
-      </div>
-    </div>
-
-=======
->>>>>>> parent of b15d8d5 (feat: ajout téléphone utilisateurs, modification devis direct et mises à jour espace client)
     <div ref="thread" class="portal-chat-thread" aria-live="polite">
       <template v-if="loading">
         <span class="portal-chat-sk" style="width:62%"></span>

@@ -112,44 +112,6 @@ class EspaceClientPortalRequestTest extends TestCase
         $this->assertDatabaseCount('client_portal_messages', 2);
     }
 
-    public function test_first_charge_client_reply_attaches_the_client_and_is_visible_in_the_portal(): void
-    {
-        $client = $this->registerClient('0700000220');
-        $staff = User::factory()->create([
-            'name' => 'Mariam Traoré',
-            'telephone' => '0700000221',
-            'role' => 'charge_client',
-            'siege' => 'SGK',
-        ]);
-
-        $this->postJson('/espace-client/api/messages', [
-            'message' => 'Bonjour, je souhaite connaître le suivi de mon véhicule.',
-        ])->assertCreated();
-
-        $this->actingAs($staff)
-            ->postJson("/suivi-client/clients/{$client->id}/portail/messages", [
-                'message' => 'Bonjour, je prends votre dossier en charge.',
-            ])->assertCreated();
-
-        $this->assertDatabaseHas('interaction_clients', [
-            'client_id' => $client->id,
-            'user_id' => $staff->id,
-            'type' => 'autre',
-            'objet' => 'Premier échange via l’espace client',
-        ]);
-
-        auth()->logout();
-
-        $this->getJson('/espace-client/api/messages')
-            ->assertOk()
-            ->assertJsonPath('charge_client.name', 'Mariam Traoré')
-            ->assertJsonPath('charge_client.telephone', '0700000221')
-            ->assertJsonPath('messages.1.message', 'Bonjour, je prends votre dossier en charge.');
-
-        $this->assertDatabaseCount('interaction_clients', 1);
-        $this->assertDatabaseCount('client_portal_messages', 2);
-    }
-
     public function test_client_cannot_read_another_clients_messages(): void
     {
         $firstClient = $this->registerClient('0700000205');
