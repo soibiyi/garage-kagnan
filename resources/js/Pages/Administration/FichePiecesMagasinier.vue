@@ -99,14 +99,27 @@ const libelleType = (type) => ({
                 Aucun élément n'est enregistré dans les devis de ce dossier.
             </p>
 
-            <footer class="grid grid-cols-2 gap-8 border-t border-dashed border-gray-300 pt-8 text-center text-xs font-bold">
+            <footer class="grid grid-cols-3 gap-3 border-t border-dashed border-gray-300 pt-8 text-center text-xs font-bold">
                 <div>
                     <div class="mb-12 text-gray-600">La Chargée de clientèle</div>
                     <div class="mx-auto w-40 border-b border-gray-400"></div>
+                    <p class="mt-2 text-[9px] font-medium leading-4 text-red-600">
+                        Signe uniquement après validation du devis par le client.
+                    </p>
+                </div>
+                <div>
+                    <div class="mb-12 text-gray-600">Le Comptable</div>
+                    <div class="mx-auto w-40 border-b border-gray-400"></div>
+                    <p class="mt-2 text-[9px] font-medium leading-4 text-red-600">
+                        Signe uniquement après réception du premier versement.
+                    </p>
                 </div>
                 <div>
                     <div class="mb-12 text-gray-600">Le Magasinier</div>
                     <div class="mx-auto w-40 border-b border-gray-400"></div>
+                    <p class="mt-2 text-[9px] font-medium leading-4 text-red-600">
+                        Signe uniquement après validation du devis et réception du premier versement.
+                    </p>
                 </div>
             </footer>
         </main>
