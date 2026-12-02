@@ -203,6 +203,7 @@ class UserController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
+            'telephone' => 'nullable|string|max:191',
             'email' => 'required|string|email|max:191|unique:users',
             'password' => 'required|string|min:6',
             'role' => 'required|string|in:superadmin,admin,receptionniste,mecanicien,administratif,charge_client,magasinier,depanneur,depaneur,chauffeur,secretaire',
@@ -214,6 +215,7 @@ class UserController extends Controller
 
         $user = User::create([
             'name' => $request->name,
+            'telephone' => $request->telephone,
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'role' => $this->estRoleAdmin($request->role) ? 'admin' : $request->role,
@@ -242,6 +244,7 @@ class UserController extends Controller
 
         $request->validate([
             'name' => 'required|string|max:255',
+            'telephone' => 'nullable|string|max:191',
             'email' => ['required', 'string', 'email', 'max:191', Rule::unique('users')->ignore($user->id)],
             'role' => 'required|string|in:superadmin,admin,receptionniste,mecanicien,administratif,charge_client,magasinier,depanneur,depaneur,chauffeur,secretaire',
             'password' => 'nullable|string|min:6',
@@ -270,6 +273,7 @@ class UserController extends Controller
 
         $user->update([
             'name' => $request->name,
+            'telephone' => $request->telephone,
             'email' => $request->email,
             'role' => $this->estRoleAdmin($request->role) ? 'admin' : $request->role,
             'siege' => $this->estRoleAdmin($request->role) ? null : $request->siege,

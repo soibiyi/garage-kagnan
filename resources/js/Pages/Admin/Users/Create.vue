@@ -7,6 +7,7 @@ import {
     faArrowLeft, 
     faUser, 
     faEnvelope, 
+    faPhone,
     faUserShield, 
     faLock,
     faCircleNotch
@@ -20,6 +21,7 @@ defineProps({
 // Initialisation du formulaire avec Inertia
 const form = useForm({
     name: '',
+    telephone: '',
     email: '',
     password: '',
     role: 'receptionniste',
@@ -86,6 +88,27 @@ const submit = () => {
               />
             </div>
             <p v-if="form.errors.name" class="mt-1 text-xs text-red-600 font-medium">{{ form.errors.name }}</p>
+          </div>
+
+          <!-- Numéro de téléphone -->
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider mb-2 text-gray-700">
+              Numéro de téléphone
+            </label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                <font-awesome-icon :icon="faPhone" />
+              </span>
+              <input
+                type="tel"
+                v-model="form.telephone"
+                maxlength="191"
+                placeholder="Ex: 0700000000"
+                class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-800 placeholder-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C8102E]/20 focus:border-[#C8102E] transition"
+                :class="{ 'border-red-500 focus:ring-red-200': form.errors.telephone }"
+              />
+            </div>
+            <p v-if="form.errors.telephone" class="mt-1 text-xs text-red-600 font-medium">{{ form.errors.telephone }}</p>
           </div>
 
           <!-- Adresse Email -->

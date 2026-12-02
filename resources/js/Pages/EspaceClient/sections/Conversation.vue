@@ -1,6 +1,7 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import axios from 'axios'
+import { state } from '../store.js'
 
 const props = defineProps({
   audience: {
@@ -117,6 +118,13 @@ onBeforeUnmount(() => window.clearInterval(pollTimer))
         <h3>{{ audience === 'client' ? 'Discussion avec le chargé client' : 'Discussion avec le client' }}</h3>
         <p>{{ audience === 'client' ? 'Vos messages sont transmis directement à l’équipe du garage.' : 'Les nouveaux messages apparaissent automatiquement.' }}</p>
       </div>
+      <div v-if="audience === 'client' && state.user?.chargeClient" class="portal-charge-card">
+        <span class="portal-charge-label">Votre chargé client</span>
+        <strong>{{ state.user.chargeClient.name }}</strong>
+        <a v-if="state.user.chargeClient.telephone" :href="`tel:${state.user.chargeClient.telephone}`">
+          <i class="fa-solid fa-phone"></i>{{ state.user.chargeClient.telephone }}
+        </a>
+      </div>
       <span class="portal-chat-live"><i /> Direct</span>
     </header>
 
@@ -178,6 +186,11 @@ onBeforeUnmount(() => window.clearInterval(pollTimer))
 .portal-chat-title{flex:1;min-width:0}
 .portal-chat-title h3{margin:0;color:#0b0f19;font-size:1.02rem;font-weight:800;line-height:1.25}
 .portal-chat-title p{margin:.3rem 0 0;color:#6b7280;font-size:.82rem;line-height:1.4}
+.portal-charge-card{display:flex;min-width:170px;flex-direction:column;gap:.15rem;border-left:1px solid #e5e7eb;padding-left:.9rem;line-height:1.25}
+.portal-charge-label{color:#6b7280;font-size:.68rem;font-weight:700;text-transform:uppercase}
+.portal-charge-card strong{color:#0b0f19;font-size:.82rem}
+.portal-charge-card a{color:#be123c;font-size:.78rem;font-weight:700;text-decoration:none}
+.portal-charge-card a i{margin-right:.35rem}
 .portal-chat-live{display:inline-flex;align-items:center;gap:.45rem;color:#15803d;font-size:.75rem;font-weight:700}
 .portal-chat-live i{width:.5rem;height:.5rem;border-radius:50%;background:#16a34a}
 .portal-chat-thread{display:flex;min-height:300px;max-height:min(62vh,520px);flex-direction:column;gap:.75rem;overflow:auto;padding:1.2rem;background:#f4f5f7;overscroll-behavior:contain}
@@ -208,7 +221,7 @@ onBeforeUnmount(() => window.clearInterval(pollTimer))
 .portal-chat-sk{display:block;height:54px;align-self:flex-start;border-radius:1rem;background:linear-gradient(90deg,#e6e8ec 25%,#f1f2f5 50%,#e6e8ec 75%);background-size:200% 100%}
 .portal-chat-sk.me{align-self:flex-end}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media(max-width:520px){.portal-chat-send span{display:none}.portal-chat-live{display:none}}
+@media(max-width:520px){.portal-chat-header{flex-wrap:wrap}.portal-charge-card{order:3;width:100%;min-width:0;border-top:1px solid #e5e7eb;border-left:0;padding:.8rem 0 0}.portal-chat-send span{display:none}.portal-chat-live{display:none}}
 @media(prefers-reduced-motion:no-preference){
   .portal-chat-live i{animation:portal-live 1.8s infinite}
   .portal-chat-sk{animation:portal-sk 1.3s linear infinite}

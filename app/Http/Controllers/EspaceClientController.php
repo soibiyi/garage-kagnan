@@ -202,6 +202,7 @@ public function chat(Request $request, Client $client)
         }
 
         $client->load([
+            'chargeClientRattache.user:id,name,telephone',
             'vehicules.reparationsExternes',
             'vehicules.interventions' => fn ($query) => $query
                 ->with(['devis.lignes', 'devisComplements.lignes', 'facture.paiements'])
@@ -218,6 +219,11 @@ public function chat(Request $request, Client $client)
                 'nom' => $client->nom,
                 'prenom' => $client->prenom,
                 'telephone' => $client->telephone,
+                'charge_client' => $client->chargeClientRattache?->user ? [
+                    'id' => $client->chargeClientRattache->user->id,
+                    'name' => $client->chargeClientRattache->user->name,
+                    'telephone' => $client->chargeClientRattache->user->telephone,
+                ] : null,
                 'email' => $client->email,
                 'adresse' => $client->adresse,
                 'siege' => [

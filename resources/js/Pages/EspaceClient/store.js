@@ -127,6 +127,7 @@ function mapClient(client) {
     nomFamille: client.nom,
     tel: client.telephone,
     email: client.email || '',
+    chargeClient: client.charge_client || null,
     adresse: client.adresse || '',
     siege: client.siege?.nom || client.siege?.code || '',
     demandes: client.demandes || [],
