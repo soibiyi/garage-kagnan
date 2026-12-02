@@ -95,13 +95,17 @@ const totalHT = computed(() => {
             </div>
 
             <!-- Signatures -->
-            <div class="grid grid-cols-2 gap-8 text-center text-xs font-bold pt-12 border-t border-dashed border-slate-300">
+            <div class="grid grid-cols-3 gap-4 text-center text-xs font-bold pt-12 border-t border-dashed border-slate-300">
                 <div>
-                    <div class="mb-12 text-slate-400">Le Responsable du Stock</div>
+                    <div class="mb-12 text-slate-400">Cachet & Signature Fournisseur</div>
                     <div class="border-b border-slate-400 w-32 mx-auto"></div>
                 </div>
                 <div>
-                    <div class="mb-12 text-slate-400">Cachet & Signature Fournisseur</div>
+                    <div class="mb-12 text-slate-400">Le Comptable</div>
+                    <div class="border-b border-slate-400 w-32 mx-auto"></div>
+                </div>
+                <div>
+                    <div class="mb-12 text-slate-400">Le Magasinier</div>
                     <div class="border-b border-slate-400 w-32 mx-auto"></div>
                 </div>
             </div>

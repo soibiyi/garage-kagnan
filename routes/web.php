@@ -78,6 +78,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::get('/clients/gestion', [\App\Http\Controllers\Admin\ClientManagementController::class, 'index'])->name('clients.gestion');
     Route::get('/clients/gestion/{client}', [\App\Http\Controllers\Admin\ClientManagementController::class, 'show'])->name('clients.gestion.show');
     Route::patch('/clients/gestion/{client}/status', [\App\Http\Controllers\Admin\ClientManagementController::class, 'toggleStatus'])->name('clients.gestion.status');
+    Route::post('/clients/gestion/supprimer-selection', [\App\Http\Controllers\Admin\ClientManagementController::class, 'destroySelection'])->name('clients.gestion.destroy-selection');
     Route::delete('/clients/gestion/{client}', [\App\Http\Controllers\Admin\ClientManagementController::class, 'destroy'])->name('clients.gestion.destroy');
 
     // Demandes de suppression des collaborateurs (dossiers, devis directs) à valider
@@ -212,6 +213,7 @@ Route::middleware(['auth', 'verified'])->prefix('suivi-client')->name('charge_cl
     Route::get('/clients', [ChargeClientController::class, 'index'])->name('clients.index');
     Route::get('/clients/{client}', [ChargeClientController::class, 'showClient'])->name('clients.show');
     Route::get('/echeances-vehicules', [ChargeClientController::class, 'echeancesVehicules'])->name('vehicules.echeances.index');
+    Route::get('/echeances-vehicules/export', [ChargeClientController::class, 'exporterEcheancesVehicules'])->name('vehicules.echeances.export');
     Route::get('/notifications/echeances-vehicules', [ChargeClientController::class, 'notificationsEcheancesVehicules'])->name('vehicules.echeances.notifications');
     Route::post('/clients/{client}/portail/mot-de-passe-provisoire', [ChargeClientController::class, 'resetPortalPassword'])->name('clients.portal-password.reset');
     Route::post('/clients/{client}/portail/demandes/{portalRequest}/accepter', [ChargeClientController::class, 'acceptPortalAppointment'])->name('clients.portal-requests.accept');

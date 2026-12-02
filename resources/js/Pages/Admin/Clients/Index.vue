@@ -38,6 +38,32 @@ const statusOptions = [
 const totalActifs = computed(() => props.stats?.actifs ?? 0);
 const totalBannis = computed(() => props.stats?.bannis ?? 0);
 const clientsFiltres = computed(() => props.clients || []);
+const selection = ref([]);
+
+const toutesSelectionnees = computed(() =>
+    clientsFiltres.value.length > 0
+    && clientsFiltres.value.every((client) => selection.value.includes(client.id))
+);
+
+const basculerTout = () => {
+    selection.value = toutesSelectionnees.value
+        ? selection.value.filter((id) => !clientsFiltres.value.some((client) => client.id === id))
+        : [...new Set([
+            ...selection.value,
+            ...clientsFiltres.value.map((client) => client.id),
+        ])];
+};
+
+const basculerSelection = (clientId) => {
+    selection.value = selection.value.includes(clientId)
+        ? selection.value.filter((id) => id !== clientId)
+        : [...selection.value, clientId];
+};
+
+watch(clientsFiltres, () => {
+    const visibleIds = new Set(clientsFiltres.value.map((client) => client.id));
+    selection.value = selection.value.filter((id) => visibleIds.has(id));
+});
 
 const isBanned = (client) => client.status === 'banni' || !!client.banned_at;
 const initialsOf = (client) =>
@@ -62,6 +88,16 @@ const pending = ref(null); // { type: 'status' | 'delete', client }
 const processing = ref(false);
 
 const modalConfig = computed(() => {
+    if (pending.value?.type === 'bulk-delete') {
+        return {
+            icon: 'fa-trash-can',
+            tone: 'danger',
+            title: 'Supprimer les comptes sélectionnés ?',
+            text: `${selection.value.length} compte${selection.value.length > 1 ? 's clients seront supprimés' : ' client sera supprimé'} définitivement. Cette action est irréversible.`,
+            button: `Supprimer ${selection.value.length} compte${selection.value.length > 1 ? 's' : ''}`,
+        };
+    }
+
     const client = pending.value?.client;
     if (!client) return {};
     const name = `${client.nom} ${client.prenom}`;
@@ -94,6 +130,9 @@ const modalConfig = computed(() => {
 
 const askStatus = (client) => (pending.value = { type: 'status', client });
 const askDelete = (client) => (pending.value = { type: 'delete', client });
+const askBulkDelete = () => {
+    if (selection.value.length) pending.value = { type: 'bulk-delete' };
+};
 
 const closeModal = () => {
     if (processing.value) return;
@@ -110,10 +149,13 @@ const runAction = () => {
         onFinish: () => {
             processing.value = false;
             pending.value = null;
+            if (type === 'bulk-delete') selection.value = [];
         },
     };
 
-    if (type === 'delete') {
+    if (type === 'bulk-delete') {
+        router.post(route('admin.clients.gestion.destroy-selection'), { ids: selection.value }, options);
+    } else if (type === 'delete') {
         router.delete(route('admin.clients.gestion.destroy', client.id), options);
     } else {
         router.patch(route('admin.clients.gestion.status', client.id), {}, options);
@@ -218,6 +260,29 @@ const runAction = () => {
                 </div>
             </section>
 
+            <!-- Sélection groupée -->
+            <section v-if="clientsFiltres.length" class="reveal glass glass-md flex flex-wrap items-center justify-between gap-3 px-4 py-3" style="--d: 235ms">
+                <label class="flex items-center gap-2 text-sm font-bold text-[#1A1A1A]">
+                    <input
+                        type="checkbox"
+                        :checked="toutesSelectionnees"
+                        class="h-4 w-4 rounded border-gray-300 text-[#C8102E] focus:ring-[#C8102E]"
+                        aria-label="Sélectionner tous les clients affichés"
+                        @change="basculerTout"
+                    />
+                    Tout sélectionner
+                </label>
+                <div v-if="selection.length" class="flex items-center gap-2">
+                    <span class="rounded-full bg-[#1A1A1A] px-3 py-1.5 text-xs font-bold text-white">
+                        {{ selection.length }} sélectionné{{ selection.length > 1 ? 's' : '' }}
+                    </span>
+                    <button type="button" class="gbtn gbtn-sm gbtn-red" @click="askBulkDelete">
+                        <i class="fa-solid fa-trash-can text-[11px]" aria-hidden="true"></i>
+                        Supprimer la sélection
+                    </button>
+                </div>
+            </section>
+
             <!-- Liste : cartes sur mobile -->
             <section class="space-y-3 md:hidden">
                 <div v-if="clientsFiltres.length === 0" class="reveal glass glass-lg empty" style="--d: 260ms">
@@ -233,6 +298,13 @@ const runAction = () => {
                     :style="{ '--d': `${260 + Math.min(i, 6) * 45}ms` }"
                 >
                     <div class="flex items-start gap-3">
+                        <input
+                            type="checkbox"
+                            :checked="selection.includes(client.id)"
+                            class="mt-1 h-4 w-4 rounded border-gray-300 text-[#C8102E] focus:ring-[#C8102E]"
+                            :aria-label="`Sélectionner ${client.nom} ${client.prenom}`"
+                            @change="basculerSelection(client.id)"
+                        />
                         <div class="avatar avatar-sm" aria-hidden="true">{{ initialsOf(client) }}</div>
                         <div class="min-w-0 flex-1">
                             <p class="truncate font-bold text-[#1A1A1A]">{{ client.nom }} {{ client.prenom }}</p>
@@ -282,6 +354,9 @@ const runAction = () => {
                     <table class="min-w-full text-left text-sm">
                         <thead>
                             <tr class="thead">
+                                <th class="th w-12">
+                                    <span class="sr-only">Sélectionner</span>
+                                </th>
                                 <th class="th">Client</th>
                                 <th class="th">Contact</th>
                                 <th class="th">Compte portail</th>
@@ -292,7 +367,7 @@ const runAction = () => {
                         </thead>
                         <tbody>
                             <tr v-if="clientsFiltres.length === 0">
-                                <td colspan="6">
+                                <td colspan="7">
                                     <div class="empty">
                                         <span class="empty-icon"><i class="fa-solid fa-user-magnifying-glass" aria-hidden="true"></i></span>
                                         <p class="text-sm font-semibold text-[#1A1A1A]">Aucun client trouvé</p>
@@ -302,6 +377,15 @@ const runAction = () => {
                             </tr>
 
                             <tr v-for="client in clientsFiltres" :key="client.id" class="tr">
+                                <td class="td w-12">
+                                    <input
+                                        type="checkbox"
+                                        :checked="selection.includes(client.id)"
+                                        class="h-4 w-4 rounded border-gray-300 text-[#C8102E] focus:ring-[#C8102E]"
+                                        :aria-label="`Sélectionner ${client.nom} ${client.prenom}`"
+                                        @change="basculerSelection(client.id)"
+                                    />
+                                </td>
                                 <td class="td">
                                     <div class="flex items-center gap-3">
                                         <div class="avatar avatar-sm" aria-hidden="true">{{ initialsOf(client) }}</div>

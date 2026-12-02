@@ -16,6 +16,36 @@ const recherche = ref(props.filtres.search || '');
 const dates = reactive({});
 const kilometragesVidange = reactive({});
 const enregistrement = reactive({});
+const exportModal = ref(false);
+const exportFiltres = reactive({
+    statut: 'tous',
+    date_debut: '',
+    date_fin: '',
+});
+const erreurExport = ref('');
+
+const ouvrirExport = () => {
+    erreurExport.value = '';
+    exportModal.value = true;
+};
+
+const extraireVehicules = () => {
+    if (exportFiltres.date_debut && exportFiltres.date_fin
+        && exportFiltres.date_fin < exportFiltres.date_debut) {
+        erreurExport.value = 'La date de fin doit être égale ou postérieure à la date de début.';
+        return;
+    }
+
+    erreurExport.value = '';
+    const params = new URLSearchParams();
+    params.set('statut', exportFiltres.statut);
+    if (recherche.value) params.set('search', recherche.value);
+    if (exportFiltres.date_debut) params.set('date_debut', exportFiltres.date_debut);
+    if (exportFiltres.date_fin) params.set('date_fin', exportFiltres.date_fin);
+
+    exportModal.value = false;
+    window.location.href = `${route('charge_client.vehicules.echeances.export')}?${params.toString()}`;
+};
 
 const cle = (vehiculeId, champ) => `${vehiculeId}-${champ}`;
 
@@ -156,6 +186,14 @@ onMounted(() => {
                     >
                         Voir tous les véhicules
                     </Link>
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                        @click="ouvrirExport"
+                    >
+                        <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
+                        Extraire
+                    </button>
                     <Link
                         :href="route('dashboard')"
                         class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50"
@@ -315,5 +353,59 @@ onMounted(() => {
                 <span v-else></span>
             </div>
         </div>
+
+        <Teleport to="body">
+            <div v-if="exportModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="titre-extraction">
+                <button type="button" class="absolute inset-0 bg-slate-950/50" aria-label="Fermer" @click="exportModal = false"></button>
+                <div class="relative w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+                    <div class="mb-5 flex items-start justify-between gap-4">
+                        <div>
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Extraction Excel</p>
+                            <h2 id="titre-extraction" class="mt-1 text-lg font-black text-[#0B0F19]">Extraire les échéances</h2>
+                        </div>
+                        <button type="button" class="grid h-9 w-9 place-items-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label="Fermer" @click="exportModal = false">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
+                    </div>
+
+                    <div class="space-y-4">
+                        <label class="block text-xs font-bold text-gray-700">
+                            Statut
+                            <select v-model="exportFiltres.statut" class="mt-1 min-h-11 w-full rounded-xl border-gray-200 text-sm focus:border-emerald-600 focus:ring-emerald-600">
+                                <option value="tous">Tous les statuts</option>
+                                <option value="expiration_assurance">Assurance</option>
+                                <option value="expiration_sicta">Visite technique (SICTA)</option>
+                                <option value="vidange">Vidange</option>
+                            </select>
+                        </label>
+
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <label class="block text-xs font-bold text-gray-700">
+                                Date de début
+                                <input v-model="exportFiltres.date_debut" type="date" class="mt-1 min-h-11 w-full rounded-xl border-gray-200 text-sm focus:border-emerald-600 focus:ring-emerald-600" />
+                            </label>
+                            <label class="block text-xs font-bold text-gray-700">
+                                Date de fin
+                                <input v-model="exportFiltres.date_fin" type="date" class="mt-1 min-h-11 w-full rounded-xl border-gray-200 text-sm focus:border-emerald-600 focus:ring-emerald-600" />
+                            </label>
+                        </div>
+
+                        <p v-if="erreurExport" class="rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700" role="alert">
+                            {{ erreurExport }}
+                        </p>
+                    </div>
+
+                    <div class="mt-6 flex justify-end gap-2">
+                        <button type="button" class="rounded-lg border border-gray-200 px-4 py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50" @click="exportModal = false">
+                            Annuler
+                        </button>
+                        <button type="button" class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700" @click="extraireVehicules">
+                            <i class="fa-solid fa-download" aria-hidden="true"></i>
+                            Extraire en Excel
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
     </AuthenticatedLayout>
 </template>

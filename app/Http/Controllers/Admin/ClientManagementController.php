@@ -92,6 +92,36 @@ class ClientManagementController extends Controller
 
     public function destroy(Client $client)
     {
+        $this->supprimerClient($client);
+
+        return back()->with('success', 'Compte client supprimé.');
+    }
+
+    public function destroySelection(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct', 'exists:clients,id'],
+        ]);
+
+        DB::transaction(function () use ($validated) {
+            Client::whereIn('id', $validated['ids'])->get()->each(
+                fn (Client $client) => $this->supprimerClient($client)
+            );
+        });
+
+        $count = count($validated['ids']);
+
+        return back()->with(
+            'success',
+            $count === 1
+                ? 'Compte client supprimé.'
+                : "{$count} comptes clients supprimés."
+        );
+    }
+
+    private function supprimerClient(Client $client): void
+    {
         // Élément par élément (dossiers, devis, factures, paiements, véhicules, client) : la base ne supprime
         // plus rien en cascade sans trace, et le super admin peut tout restaurer d'un coup.
         DB::transaction(function () use ($client) {
@@ -101,7 +131,5 @@ class ClientManagementController extends Controller
             });
             $client->delete();
         });
-
-        return redirect()->route('admin.clients.index')->with('success', 'Compte client supprimé.');
     }
 }

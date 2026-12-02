@@ -10,6 +10,7 @@ use App\Models\InteractionClient;
 use App\Models\InteractionClientPhoto;
 use App\Models\Intervention;
 use App\Models\Vehicule;
+use App\Support\ExportExcel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -494,6 +495,148 @@ class ChargeClientController extends Controller
                 'type' => $filters['type'] ?? null,
             ],
         ]);
+    }
+
+    public function exporterEcheancesVehicules(Request $request)
+    {
+        abort_unless(in_array(auth()->user()->role, ['admin', 'charge_client'], true), 403);
+
+        $filters = $request->validate([
+            'statut' => ['nullable', 'in:tous,expiration_assurance,expiration_sicta,vidange'],
+            'date_debut' => ['nullable', 'date_format:Y-m-d'],
+            'date_fin' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_debut'],
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $statut = $filters['statut'] ?? 'tous';
+        $dateDebut = $filters['date_debut'] ?? null;
+        $dateFin = $filters['date_fin'] ?? null;
+
+        $vehicules = $this->vehiculesEcheancesAccessibles()
+            ->with('client:id,nom,prenom,telephone')
+            ->withMax('interventions', 'kilometrage')
+            ->when($filters['search'] ?? null, function ($query, $search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('immatriculation', 'like', "%{$search}%")
+                        ->orWhere('marque', 'like', "%{$search}%")
+                        ->orWhere('modele', 'like', "%{$search}%")
+                        ->orWhereHas('client', fn ($client) => $client
+                            ->where('nom', 'like', "%{$search}%")
+                            ->orWhere('prenom', 'like', "%{$search}%")
+                            ->orWhere('telephone', 'like', "%{$search}%"));
+                });
+            })
+            ->when($statut === 'expiration_assurance', function ($query) use ($dateDebut, $dateFin) {
+                $query->whereNotNull('expiration_assurance');
+                if ($dateDebut) $query->whereDate('expiration_assurance', '>=', $dateDebut);
+                if ($dateFin) $query->whereDate('expiration_assurance', '<=', $dateFin);
+            })
+            ->when($statut === 'expiration_sicta', function ($query) use ($dateDebut, $dateFin) {
+                $query->whereNotNull('expiration_sicta');
+                if ($dateDebut) $query->whereDate('expiration_sicta', '>=', $dateDebut);
+                if ($dateFin) $query->whereDate('expiration_sicta', '<=', $dateFin);
+            })
+            ->when($statut === 'tous' && ($dateDebut || $dateFin), function ($query) use ($dateDebut, $dateFin) {
+                $query->where(function ($query) use ($dateDebut, $dateFin) {
+                    $query->where(function ($query) use ($dateDebut, $dateFin) {
+                        $query->whereNotNull('expiration_assurance');
+                        if ($dateDebut) $query->whereDate('expiration_assurance', '>=', $dateDebut);
+                        if ($dateFin) $query->whereDate('expiration_assurance', '<=', $dateFin);
+                    })->orWhere(function ($query) use ($dateDebut, $dateFin) {
+                        $query->whereNotNull('expiration_sicta');
+                        if ($dateDebut) $query->whereDate('expiration_sicta', '>=', $dateDebut);
+                        if ($dateFin) $query->whereDate('expiration_sicta', '<=', $dateFin);
+                    });
+                });
+            })
+            ->orderBy('immatriculation')
+            ->get();
+
+        $lignes = $vehicules->flatMap(function (Vehicule $vehicule) use ($statut, $dateDebut, $dateFin) {
+            $types = $statut === 'tous'
+                ? ($dateDebut || $dateFin
+                    ? ['expiration_assurance', 'expiration_sicta']
+                    : ['expiration_assurance', 'expiration_sicta', 'vidange'])
+                : [$statut];
+
+            return collect($types)->map(function (string $type) use ($vehicule) {
+                if ($type === 'vidange') {
+                    $prochaine = $vehicule->kilometrage_prochaine_vidange;
+                    $actuel = $vehicule->kilometrage_actuel ?? max(
+                        (int) $vehicule->kilometrage,
+                        (int) $vehicule->interventions_max_kilometrage,
+                        (int) $vehicule->kilometrage_derniere_vidange
+                    );
+                    $reste = $prochaine === null ? null : (int) $prochaine - (int) $actuel;
+                    $statutTexte = $prochaine === null
+                        ? 'Kilométrage non renseigné'
+                        : ($reste < 0
+                            ? 'Vidange dépassée'
+                            : ($reste <= 300 ? 'Vidange proche' : 'À jour'));
+
+                    return [
+                        'statut' => 'Vidange',
+                        'immatriculation' => $vehicule->immatriculation ?: '-',
+                        'vehicule' => trim("{$vehicule->marque} {$vehicule->modele}"),
+                        'client' => trim("{$vehicule->client?->prenom} {$vehicule->client?->nom}"),
+                        'telephone' => $vehicule->client?->telephone ?: '-',
+                        'date_echeance' => '',
+                        'etat' => $statutTexte,
+                        'kilometrage_actuel' => $vehicule->kilometrage_actuel ?? $actuel,
+                        'kilometrage_derniere' => $vehicule->kilometrage_derniere_vidange ?? '',
+                        'kilometrage_prochaine' => $vehicule->kilometrage_prochaine_vidange ?? '',
+                    ];
+                }
+
+                $date = $vehicule->{$type};
+                $jours = $date ? (int) today()->diffInDays(\Carbon\Carbon::parse($date), false) : null;
+                $etat = $jours === null
+                    ? 'Date non renseignée'
+                    : ($jours < 0
+                        ? 'Expirée'
+                        : ($jours === 0
+                            ? 'Expire aujourd’hui'
+                            : ($jours <= 5 ? 'Expire bientôt' : 'À jour')));
+
+                return [
+                    'statut' => $type === 'expiration_assurance' ? 'Assurance' : 'Visite technique',
+                    'immatriculation' => $vehicule->immatriculation ?: '-',
+                    'vehicule' => trim("{$vehicule->marque} {$vehicule->modele}"),
+                    'client' => trim("{$vehicule->client?->prenom} {$vehicule->client?->nom}"),
+                    'telephone' => $vehicule->client?->telephone ?: '-',
+                    'date_echeance' => $date ?: '',
+                    'etat' => $etat,
+                    'kilometrage_actuel' => $vehicule->kilometrage_actuel ?? '',
+                    'kilometrage_derniere' => $vehicule->kilometrage_derniere_vidange ?? '',
+                    'kilometrage_prochaine' => $vehicule->kilometrage_prochaine_vidange ?? '',
+                ];
+            })->filter(function (array $ligne) use ($statut) {
+                return $statut !== 'tous' || $ligne['statut'] === 'Assurance'
+                    || $ligne['statut'] === 'Visite technique'
+                    || $ligne['statut'] === 'Vidange';
+            });
+        })->values();
+
+        $periode = $dateDebut || $dateFin
+            ? (($dateDebut ?: 'Début') . ' → ' . ($dateFin ?: 'Fin'))
+            : 'Toutes les dates';
+
+        return ExportExcel::telecharger('echeances-vehicules', "Extraction du {$periode}", [[
+            'titre' => 'Échéances des véhicules',
+            'colonnes' => [
+                'statut' => 'Statut',
+                'immatriculation' => 'Immatriculation',
+                'vehicule' => 'Véhicule',
+                'client' => 'Client',
+                'telephone' => 'Téléphone',
+                'date_echeance' => 'Date d’échéance',
+                'etat' => 'État',
+                'kilometrage_actuel' => 'Kilométrage actuel',
+                'kilometrage_derniere' => 'Dernière vidange',
+                'kilometrage_prochaine' => 'Prochaine vidange',
+            ],
+            'lignes' => $lignes->all(),
+        ]]);
     }
 
     public function notificationsEcheancesVehicules()
