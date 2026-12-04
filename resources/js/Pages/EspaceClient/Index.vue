@@ -214,7 +214,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="ec landing">
     <header class="topbar" :class="{ scrolled }">
-      <a href="/" class="brand"><img src="/images/logo-kagnan.png" alt="Garage Kagnan" class="brand-logo"></a>
+      <a href="/" class="brand"><span class="kg-logo-noel"><img src="/images/logo-kagnan.png" alt="Garage Kagnan" class="brand-logo"></span></a>
       <nav aria-label="Navigation principale">
         <div class="links">
           <a href="#fonctionnalites" @click.prevent="goTo('fonctionnalites')">Fonctionnalités</a>

@@ -31,7 +31,7 @@ const submit = () => {
 <template>
     <Head title="Connexion — Garage Kagnan" />
 
-    <div class="min-h-screen bg-[#0B0F19] text-white flex flex-col justify-center items-center px-4 sm:px-6 lg:px-8 relative overflow-hidden font-sans selection:bg-[#E11D48] selection:text-white">
+    <div class="kg-noel-login min-h-screen bg-[#0B0F19] text-white flex flex-col justify-center items-center px-4 sm:px-6 lg:px-8 relative overflow-hidden font-sans selection:bg-[#E11D48] selection:text-white">
         
         <!-- EFFETS DE FOND -->
         <div class="absolute -top-24 -left-24 w-96 h-96 bg-[#E11D48]/15 rounded-full blur-3xl pointer-events-none"></div>
@@ -41,11 +41,13 @@ const submit = () => {
         <div class="mb-8 z-10 text-center space-y-3">
             <Link href="/" class="inline-block transition duration-300 hover:scale-105">
                 <div class="rounded-2xl bg-white px-4 py-2 shadow-xl shadow-black/40">
-                    <img
-                        src="/images/logo-kagnan.png"
-                        alt="Garage Kagnan"
-                        class="h-12 w-auto object-contain sm:h-14"
-                    />
+                    <span class="kg-logo-noel">
+                        <img
+                            src="/images/logo-kagnan.png"
+                            alt="Garage Kagnan"
+                            class="h-12 w-auto object-contain sm:h-14"
+                        />
+                    </span>
                 </div>
             </Link>
             <p class="text-xs font-bold uppercase tracking-widest text-gray-400">
@@ -54,7 +56,7 @@ const submit = () => {
         </div>
 
         <!-- CARTE DE CONNEXION -->
-        <div class="w-full max-w-md bg-gradient-to-b from-gray-800/80 to-gray-900/90 border border-white/10 rounded-3xl p-8 shadow-2xl shadow-black/60 backdrop-blur-xl z-10 relative space-y-6">
+        <div class="kg-noel-login-card w-full max-w-md bg-gradient-to-b from-gray-800/80 to-gray-900/90 border border-white/10 rounded-3xl p-8 shadow-2xl shadow-black/60 backdrop-blur-xl z-10 relative space-y-6">
             
             <div class="text-center space-y-1">
                 <h1 class="text-2xl font-black text-white tracking-tight">Bienvenue</h1>

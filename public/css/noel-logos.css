@@ -1,0 +1,33 @@
+.kg-logo-noel {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    overflow: visible;
+    line-height: 0;
+    vertical-align: middle;
+    isolation: isolate;
+}
+
+.kg-logo-noel > img {
+    display: block;
+}
+
+.kg-logo-noel::after {
+    position: absolute;
+    z-index: 2;
+    top: 23%;
+    left: 5%;
+    width: 15%;
+    aspect-ratio: 4 / 3;
+    background: url("/images/bonnet-noel.svg") center / contain no-repeat;
+    content: "";
+    pointer-events: none;
+    filter: drop-shadow(0 2px 2px rgb(11 15 25 / 28%));
+}
+
+@media print {
+    .kg-logo-noel::after {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}

@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="refresh" content="60">
     <title>Maintenance — Garage Kagnan</title>
-    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" href="/favicon-noel.ico" sizes="any">
+    <link rel="stylesheet" href="/css/noel-logos.css">
+    <link rel="stylesheet" href="/css/noel-theme.css">
     <style>
         * { box-sizing: border-box; }
         body {
@@ -28,7 +30,7 @@
 </head>
 <body>
     <main class="carte">
-        <img src="/images/logo-kagnan.png" alt="Garage Kagnan">
+        <span class="kg-logo-noel"><img src="/images/logo-kagnan.png" alt="Garage Kagnan"></span>
         <div class="icone" aria-hidden="true">&#9881;</div>
         <h1>Maintenance en cours</h1>
         <p>{{ $message }}</p>

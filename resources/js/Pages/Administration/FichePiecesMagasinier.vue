@@ -35,11 +35,13 @@ const libelleType = (type) => ({
         <main class="w-full max-w-3xl rounded-2xl border border-gray-200 bg-white p-8 text-[#0B0F19] shadow-xl print:border-none print:p-0 print:shadow-none sm:p-12">
             <header class="mb-6 flex items-start justify-between border-b-2 border-[#E11D48] pb-6">
                 <div>
-                    <img
-                        src="/images/logo-kagnan.png"
-                        alt="Garage Kagnan"
-                        class="mb-2 h-14 w-auto object-contain object-left"
-                    />
+                    <span class="kg-logo-noel">
+                        <img
+                            src="/images/logo-kagnan.png"
+                            alt="Garage Kagnan"
+                            class="mb-2 h-14 w-auto object-contain object-left"
+                        />
+                    </span>
                     <p class="text-xs font-medium text-gray-600">Éléments des devis et décision du client</p>
                     <p class="text-xs text-gray-500">Côte d'Ivoire</p>
                 </div>

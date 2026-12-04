@@ -668,7 +668,7 @@ const imprimerFiche = () => window.print();
                                 <!-- En-tête facture -->
                                 <div class="mb-3 flex flex-wrap items-start justify-between gap-3 border-b-2 border-gray-900 pb-3">
                                     <div>
-                                        <img src="/images/logo-kagnan.png" alt="Garage Kagnan" class="h-14 w-auto object-contain" />
+                                        <span class="kg-logo-noel"><img src="/images/logo-kagnan.png" alt="Garage Kagnan" class="h-14 w-auto object-contain" /></span>
                                         <p class="mt-0.5 text-[11px] font-medium text-gray-500">Service Entretien & Réparation Automobile</p>
                                     </div>
                                     <div class="min-w-[200px] rounded-xl border-2 border-gray-900 bg-gray-50/50 p-2 text-right">

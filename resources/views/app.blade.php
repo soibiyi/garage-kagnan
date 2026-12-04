@@ -12,8 +12,10 @@
 
         <!-- Font Awesome CDN (Indispensable pour les balises <i>) -->
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-        <link rel="icon" href="/favicon.ico" sizes="any">
-        <link rel="apple-touch-icon" href="/images/logo-kagnan.png">
+        <link rel="icon" href="/favicon-noel.ico" sizes="any">
+        <link rel="apple-touch-icon" href="/images/logo-kagnan-noel.png">
+        <link rel="stylesheet" href="/css/noel-logos.css">
+        <link rel="stylesheet" href="/css/noel-theme.css">
         <!-- Scripts -->
         @routes
         @vite(['resources/js/app.js', "resources/js/Pages/{$page['component']}.vue"])

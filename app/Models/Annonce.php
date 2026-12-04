@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Bandeau d'annonce affiché en haut de l'application (à tous ou à certains rôles). */
 class Annonce extends Model
@@ -25,6 +26,11 @@ class Annonce extends Model
     public function auteur(): BelongsTo
     {
         return $this->belongsTo(User::class, 'auteur_id');
+    }
+
+    public function lectures(): HasMany
+    {
+        return $this->hasMany(ClientAnnonceLecture::class);
     }
 
     /** Annonces actives maintenant. */

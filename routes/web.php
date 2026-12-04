@@ -39,6 +39,8 @@ Route::post('/espace-client/inscription', [EspaceClientController::class, 'regis
 Route::post('/espace-client/connexion', [EspaceClientController::class, 'login'])->middleware('throttle:5,1')->name('espace-client.login');
 Route::post('/espace-client/deconnexion', [EspaceClientController::class, 'logout'])->name('espace-client.logout');
 Route::get('/espace-client/api/me', [EspaceClientController::class, 'me'])->name('espace-client.me');
+Route::get('/espace-client/api/notifications', [EspaceClientController::class, 'notificationsPortail'])->name('espace-client.notifications');
+Route::patch('/espace-client/api/notifications/{annonce}/read', [EspaceClientController::class, 'marquerAnnonceLue'])->name('espace-client.notifications.read');
 Route::get('/espace-client/api/messages', [EspaceClientController::class, 'portalMessages'])->name('espace-client.messages.index');
 Route::post('/espace-client/api/messages', [EspaceClientController::class, 'sendPortalMessage'])->middleware('throttle:30,1')->name('espace-client.messages.store');
 Route::patch('/espace-client/api/mot-de-passe', [EspaceClientController::class, 'changePassword'])->name('espace-client.password');

@@ -21,11 +21,13 @@ defineProps({
                 <!-- Logo -->                   
                 <Link :href="route('dashboard')" class="flex items-center">
                     <div class="rounded-xl bg-white px-3 py-1.5 shadow-md transition duration-300 hover:scale-105">
-                        <img
-                            src="/images/logo-kagnan.png"
-                            alt="Garage Kagnan"
-                            class="h-10 w-auto object-contain sm:h-12"
-                        />
+                        <span class="kg-logo-noel">
+                            <img
+                                src="/images/logo-kagnan.png"
+                                alt="Garage Kagnan"
+                                class="h-10 w-auto object-contain sm:h-12"
+                            />
+                        </span>
                     </div>
                 </Link>
 
@@ -369,11 +371,13 @@ defineProps({
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
                 
                 <div class="rounded-xl bg-white px-3 py-1.5 shadow-md">
-                    <img
-                        src="/images/logo-kagnan.png"
-                        alt="Garage Kagnan"
-                        class="h-10 w-auto object-contain"
-                    />
+                    <span class="kg-logo-noel">
+                        <img
+                            src="/images/logo-kagnan.png"
+                            alt="Garage Kagnan"
+                            class="h-10 w-auto object-contain"
+                        />
+                    </span>
                 </div>
 
                 <div class="text-center md:text-right text-xs space-y-1 font-medium text-gray-400">

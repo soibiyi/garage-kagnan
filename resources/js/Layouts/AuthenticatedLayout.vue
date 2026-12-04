@@ -221,11 +221,13 @@ const logout = () => {
 
                         <!-- GAUCHE : logo de l'entreprise -->
                         <Link :href="route('dashboard')" class="flex items-center">
-                            <img
-                                src="/images/logo-kagnan.png"
-                                alt="Garage Kagnan"
-                                class="h-16 w-auto object-contain sm:h-[72px]"
-                            />
+                            <span class="kg-logo-noel">
+                                <img
+                                    src="/images/logo-kagnan.png"
+                                    alt="Garage Kagnan"
+                                    class="h-16 w-auto object-contain sm:h-[72px]"
+                                />
+                            </span>
                         </Link>
 
                         <!-- DROITE : notifications (chargé client) + nom de l'utilisateur (lien profil) + Se déconnecter -->

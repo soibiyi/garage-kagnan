@@ -336,7 +336,7 @@ const f = n => `${Number(n || 0).toLocaleString('fr-FR')} F`
         <section ref="feuilleDevis" class="dv-box invoice-sheet">
           <header class="dv-header">
           <div class="dv-header-main">
-            <img src="/images/logo-kagnan.png" alt="Garage Kagnan" class="dv-logo" @load="ajusterFeuille">
+            <span class="kg-logo-noel"><img src="/images/logo-kagnan.png" alt="Garage Kagnan" class="dv-logo" @load="ajusterFeuille"></span>
             <p class="dv-tagline">Service Entretien &amp; Réparation Automobile</p>
             <h2 id="dv-modal-title" class="sr-only">Devis {{ devisOuvert.ref || `#${devisOuvert.id}` }}</h2>
           </div>

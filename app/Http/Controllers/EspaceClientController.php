@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Annonce;
 use App\Models\Client;
+use App\Models\ClientAnnonceLecture;
 use App\Models\ClientPortalMessage;
 use App\Models\ClientPortalRequest;
 use App\Models\Consigne;
@@ -216,6 +218,7 @@ public function chat(Request $request, Client $client)
             'client' => [
                 'id' => $client->id,
                 'identifier' => $client->portal_identifier,
+                'annonces' => $this->annoncesPortail($client),
                 'nom' => $client->nom,
                 'prenom' => $client->prenom,
                 'telephone' => $client->telephone,
@@ -340,6 +343,69 @@ public function chat(Request $request, Client $client)
                 ]),
             ],
         ]);
+    }
+
+    public function notificationsPortail()
+    {
+        $client = Auth::guard('client')->user();
+
+        if (! $client) {
+            return response()->json(['message' => 'Authentification requise.'], 401);
+        }
+
+        if ($client->portal_password_change_required) {
+            return response()->json(['message' => 'Le changement du mot de passe est obligatoire.'], 423);
+        }
+
+        return response()->json(['notifications' => $this->annoncesPortail($client)]);
+    }
+
+    public function marquerAnnonceLue(Annonce $annonce)
+    {
+        $client = Auth::guard('client')->user();
+
+        if (! $client) {
+            return response()->json(['message' => 'Authentification requise.'], 401);
+        }
+
+        if ($client->portal_password_change_required) {
+            return response()->json(['message' => 'Le changement du mot de passe est obligatoire.'], 423);
+        }
+
+        abort_unless(
+            Annonce::query()
+                ->enCours()
+                ->whereKey($annonce->id)
+                ->whereJsonContains('roles', 'client')
+                ->exists(),
+            404
+        );
+
+        ClientAnnonceLecture::updateOrCreate(
+            ['annonce_id' => $annonce->id, 'client_id' => $client->id],
+            ['read_at' => now()]
+        );
+
+        return response()->noContent();
+    }
+
+    private function annoncesPortail(Client $client)
+    {
+        return Annonce::query()
+            ->enCours()
+            ->whereJsonContains('roles', 'client')
+            ->withExists(['lectures as lue' => fn ($query) => $query->where('client_id', $client->id)])
+            ->latest('id')
+            ->limit(50)
+            ->get()
+            ->map(fn (Annonce $annonce) => [
+                'id' => $annonce->id,
+                'titre' => $annonce->titre,
+                'message' => $annonce->message,
+                'niveau' => $annonce->niveau,
+                'created_at' => $annonce->created_at,
+                'lue' => (bool) $annonce->lue,
+            ]);
     }
 
     private function serialiserDevisClient(Devis $devis): array

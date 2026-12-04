@@ -192,6 +192,15 @@
 .ec .nt small{color:var(--mut)}
 .ec .nt .btn{grid-column:1/-1;justify-self:start;min-height:44px}
 @media(min-width:640px){.ec .nt{grid-template-columns:auto 1fr auto}.ec .nt .btn{grid-column:auto}}
+.ec .client-annonces{margin-bottom:1rem}
+.ec .nt-annonce{grid-template-columns:auto minmax(0,1fr);align-items:start}
+.ec .nt-annonce .nt-annonce-message{margin:.35rem 0;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.ec .nt-annonce .nt-annonce-lu{grid-column:2;color:var(--ok);font-size:.82rem;font-weight:700}
+.ec .nt-annonce-lue{box-shadow:inset 4px 0 0 var(--line);opacity:.82}
+.ec .nt-annonce-urgent>i{background:#fff1f2;color:#be123c}
+.ec .nt-annonce-attention>i{background:#fffbeb;color:#b45309}
+.ec .client-annonces-error{margin:0 0 .75rem;color:#be123c;font-size:.88rem}
+@media(min-width:640px){.ec .nt-annonce{grid-template-columns:auto minmax(0,1fr) auto}.ec .nt-annonce .nt-annonce-lu{grid-column:auto}}
 
 /* ---------- Demandes ---------- */
 .ec .req{padding:1rem;border:1px solid var(--line);border-radius:var(--r);background:#fff}

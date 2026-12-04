@@ -338,7 +338,7 @@ onUnmounted(() => {
                     <!-- En-tête -->
                     <div class="flex justify-between items-start border-b-2 border-gray-900 pb-3 mb-3">
                         <div>
-                            <img src="/images/logo-kagnan.png" alt="Garage Kagnan" class="h-16 w-auto object-contain" />
+                            <span class="kg-logo-noel"><img src="/images/logo-kagnan.png" alt="Garage Kagnan" class="h-16 w-auto object-contain" /></span>
                             <p class="text-xs font-medium text-gray-500 mt-0.5">Service Entretien & Réparation Automobile</p>
                         </div>
                         <div class="border-2 border-gray-900 p-2 text-right rounded-xl min-w-[220px] bg-gray-50/50">

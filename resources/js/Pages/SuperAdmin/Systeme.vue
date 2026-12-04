@@ -20,6 +20,7 @@ const ONGLETS = [
 ];
 // Onglet ouvert directement depuis l'accueil (?onglet=maintenance|annonces)
 const ongletDemande = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('onglet') : null;
+const cibleClients = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cible') === 'client';
 const onglet = ref(ONGLETS.some((o) => o.cle === ongletDemande) ? ongletDemande : 'parametres');
 
 const ICONES_GROUPES = { Facturation: 'fa-file-invoice-dollar', Stock: 'fa-boxes-stacked', 'Contrôle': 'fa-shield-halved', 'Sécurité': 'fa-user-lock', Rapports: 'fa-file-lines' };
@@ -52,7 +53,7 @@ const NIVEAUX = {
     attention: { libelle: 'Attention', classe: 'bg-amber-100 text-amber-800', icone: 'fa-triangle-exclamation' },
     urgent: { libelle: 'Urgent', classe: 'bg-red-100 text-red-800', icone: 'fa-bullhorn' },
 };
-const vide = () => ({ titre: '', message: '', niveau: 'info', roles: [], debut: '', fin: '', active: true });
+const vide = () => ({ titre: '', message: '', niveau: 'info', roles: cibleClients ? ['client'] : [], debut: '', fin: '', active: true });
 const edition = ref(null); // null = fermé, 0 = nouvelle, sinon id
 const formAnnonce = useForm(vide());
 
@@ -186,9 +187,9 @@ const cibles = (a) => (a.roles.length ? a.roles.map((r) => props.rolesAnnonce[r]
                     <div class="sg-glass sg-glass-strong flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <h2 class="sg-section-title text-[#0B0F19]"><i class="fa-solid fa-bullhorn text-[#E11D48]" aria-hidden="true"></i>Annonces</h2>
-                            <p class="mt-1 text-sm text-gray-600">Un bandeau en haut de l'application, pour tout le monde ou pour certains rôles.</p>
+                            <p class="mt-1 text-sm text-gray-600">Publiez un bandeau pour le personnel ou une notification destinée aux clients du portail.</p>
                         </div>
-                        <button type="button" class="sg-btn sg-btn-red" @click="ouvrirAnnonce()"><i class="fa-solid fa-plus" aria-hidden="true"></i>Nouvelle annonce</button>
+                        <button type="button" class="sg-btn sg-btn-red" @click="ouvrirAnnonce()"><i class="fa-solid fa-plus" aria-hidden="true"></i>{{ cibleClients ? 'Nouveau message' : 'Nouvelle annonce' }}</button>
                     </div>
 
                     <p v-if="!annonces.length" class="sg-empty p-10 text-center text-sm text-gray-500">Aucune annonce publiée.</p>
@@ -227,7 +228,7 @@ const cibles = (a) => (a.roles.length ? a.roles.map((r) => props.rolesAnnonce[r]
         <!-- Édition d'une annonce -->
         <Modal :show="edition !== null" max-width="2xl" @close="edition = null">
             <form class="sg-modal space-y-4 p-6" @submit.prevent="enregistrerAnnonce">
-                <h2 class="text-lg font-black text-[#0B0F19]">{{ edition ? "Modifier l'annonce" : 'Nouvelle annonce' }}</h2>
+                <h2 class="text-lg font-black text-[#0B0F19]">{{ edition ? "Modifier l'annonce" : (cibleClients ? 'Nouveau message aux clients' : 'Nouvelle annonce') }}</h2>
                 <div>
                     <label class="sg-label" for="a-titre">Titre</label>
                     <input id="a-titre" v-model="formAnnonce.titre" type="text" maxlength="150" required class="sg-field" placeholder="Ex. Inventaire général samedi" />
@@ -247,7 +248,7 @@ const cibles = (a) => (a.roles.length ? a.roles.map((r) => props.rolesAnnonce[r]
                     </div>
                 </fieldset>
                 <fieldset>
-                    <legend class="sg-label">Destinataires <span class="normal-case tracking-normal text-gray-400">(aucun coché = tout le monde)</span></legend>
+                    <legend class="sg-label">Destinataires <span class="normal-case tracking-normal text-gray-400">(aucun coché = tous les collaborateurs)</span></legend>
                     <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
                         <label v-for="(libelle, cle) in rolesAnnonce" :key="cle" class="flex cursor-pointer items-center gap-2 text-sm">
                             <input v-model="formAnnonce.roles" type="checkbox" :value="cle" class="rounded border-gray-300 text-[#E11D48] focus:ring-[#E11D48]" />{{ libelle }}

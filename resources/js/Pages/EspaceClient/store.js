@@ -5,7 +5,7 @@ import { estInterventionTerminee } from './sections/statuts.js'
 export const BASE = '/espace-client'
 export const ROUTES = { home: BASE, dashboard: BASE + '/tableau-de-bord' }
 export const ETAPES = ['Réception sur parc', 'Diagnostic atelier', 'Validation du devis', 'Réparation en cours', 'Contrôle qualité', 'Prêt à être restitué']
-export const state = reactive({ user: null, toasts: [] })
+export const state = reactive({ user: null, toasts: [], annoncesErreur: '' })
 
 export const fcfa = amount => Math.round(Number(amount || 0)).toLocaleString('fr-FR') + ' FCFA'
 export const go = section => { window.location.hash = section }
@@ -131,6 +131,7 @@ function mapClient(client) {
     adresse: client.adresse || '',
     siege: client.siege?.nom || client.siege?.code || '',
     demandes: client.demandes || [],
+    annonces: client.annonces || [],
     vehicules: vehicles,
     interventions,
     devis,
@@ -151,10 +152,23 @@ function mapClient(client) {
   }
 }
 
+export async function refreshAnnouncements() {
+  if (!state.user) return
+
+  try {
+    const { data } = await axios.get(`${BASE}/api/notifications`)
+    state.user.annonces = data.notifications
+    state.annoncesErreur = ''
+  } catch (error) {
+    state.annoncesErreur = error.response?.data?.message || 'Impossible de charger les messages du garage.'
+  }
+}
+
 export async function loadSession() {
   try {
     const { data } = await axios.get(`${BASE}/api/me`)
     state.user = mapClient(data.client)
+    state.annoncesErreur = ''
     return true
   } catch (error) {
     state.user = null

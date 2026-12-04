@@ -1,0 +1,84 @@
+body::before {
+    position: fixed;
+    z-index: 30;
+    inset: 0;
+    background-image:
+        url("/images/neige-noel.svg"),
+        radial-gradient(ellipse at 4% 8%, rgb(249 205 111 / 12%), transparent 38rem),
+        radial-gradient(ellipse at 96% 92%, rgb(185 30 45 / 10%), transparent 40rem);
+    background-repeat: repeat, no-repeat, no-repeat;
+    background-size: 300px 300px, 100% 100%, 100% 100%;
+    content: "";
+    opacity: 0.34;
+    mix-blend-mode: screen;
+    pointer-events: none;
+    animation: kg-noel-neige 32s linear infinite;
+}
+
+body::after {
+    position: fixed;
+    z-index: 9999;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 4px;
+    background: repeating-linear-gradient(
+        90deg,
+        #bd1e2d 0 36px,
+        #f6d78e 36px 40px,
+        #236e49 40px 76px,
+        #ffffff 76px 80px
+    );
+    content: "";
+    pointer-events: none;
+}
+
+@keyframes kg-noel-neige {
+    to {
+        background-position: 0 300px, 0 0, 0 0;
+    }
+}
+
+.kg-noel-login {
+    background-image:
+        radial-gradient(ellipse at 18% 12%, rgb(184 30 45 / 24%), transparent 34rem),
+        radial-gradient(ellipse at 88% 86%, rgb(246 215 142 / 16%), transparent 28rem),
+        linear-gradient(145deg, #180e18, #0b0f19 56%, #211511);
+}
+
+.kg-noel-login .kg-noel-login-card {
+    border-color: rgb(246 215 142 / 28%);
+    box-shadow:
+        0 0 0 1px rgb(246 215 142 / 8%),
+        0 24px 80px -32px rgb(246 190 90 / 28%),
+        inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+
+.kg-noel-login .kg-noel-login-card h1 {
+    color: #fff5df;
+}
+
+.kg-noel-login .kg-noel-login-card button[type="submit"] {
+    border: 1px solid rgb(255 222 153 / 34%);
+    background-image: linear-gradient(110deg, #a51638, #d92347 58%, #b8832b);
+    box-shadow:
+        0 12px 30px -12px rgb(221 29 72 / 72%),
+        inset 0 1px 0 rgb(255 235 180 / 28%);
+}
+
+.kg-noel-login .kg-noel-login-card button[type="submit"]:hover:not(:disabled) {
+    background-image: linear-gradient(110deg, #bc1c42, #eb3853 58%, #cc9b3b);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body::before {
+        animation: none;
+    }
+}
+
+@media print {
+    body::before,
+    body::after {
+        display: none;
+    }
+}

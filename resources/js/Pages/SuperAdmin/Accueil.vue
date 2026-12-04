@@ -91,6 +91,7 @@ const GROUPES = computed(() => [
         icone: 'fa-sliders',
         outils: [
             { titre: 'Outils système', texte: 'TVA, seuils, horaires', icone: 'fa-gears', route: 'superadmin.systeme' },
+            { titre: 'Message aux clients', texte: 'Notifier les clients du portail', icone: 'fa-envelope', route: 'superadmin.systeme', params: { onglet: 'annonces', cible: 'client' } },
             { titre: 'Maintenance', texte: maintenance.value ? 'Active : l’appli est fermée' : 'Fermer l’appli le temps d’une intervention', icone: 'fa-person-digging', route: 'superadmin.systeme', params: { onglet: 'maintenance' },
                 badge: maintenance.value ? 'Active' : null, badgeClasse: 'pastille-ambre' },
             { titre: 'Annonces', texte: 'Bandeau pour tous ou certains rôles', icone: 'fa-bullhorn', route: 'superadmin.systeme', params: { onglet: 'annonces' } },

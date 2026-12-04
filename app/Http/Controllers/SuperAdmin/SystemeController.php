@@ -23,6 +23,7 @@ class SystemeController extends Controller
         'chauffeur' => 'Chauffeurs',
         'depanneur' => 'Dépanneurs',
         'secretaire' => 'Secrétaires',
+        'client' => 'Clients du portail',
     ];
 
     public function index()

@@ -20,6 +20,7 @@ L’interface du personnel est une application Laravel, Vue 3 et Inertia. Les fo
 | Rôle | Principales rubriques proposées |
 |---|---|
 | **Administrateur (`admin`)** | Tableau de bord, utilisateurs, interactions, état des véhicules, chiffre d’affaires, missions terminées et historique par chauffeur. Il dispose d’une vue transversale pour plusieurs sièges. |
+| **Super-administrateur** | Outils de supervision et de sécurité, configuration du système et annonces. Il peut aussi publier des messages à destination des clients du portail. |
 | **Réceptionniste (`receptionniste`)** | Tableau de bord, création d’une réception et parc de véhicules. |
 | **Mécanicien (`mecanicien`)** | Tableau de bord et liste des véhicules à prendre en charge. |
 | **Administratif (`administratif`)** | Dossiers, facturation, devis acceptés, historique, devis directs, factures et stocks. |
@@ -140,7 +141,7 @@ Une fois connecté, le client dispose des sections suivantes :
 | **Dépannage** | Demande indiquant le lieu du véhicule et une description du besoin ; point GPS ou emplacement choisi sur la carte, avec suivi du chauffeur affecté. |
 | **Convoyage** | Demande précisant le lieu de départ et d’arrivée, les positions pouvant être choisies sur la carte ; le client peut suivre le chauffeur pendant la mission. |
 | **Messages** | Conversation entre le client et l’équipe du garage. |
-| **Notifications** | Vue des devis et demandes nécessitant l’attention du client. Des badges indiquent les éléments en attente. |
+| **Notifications** | Vue des devis et demandes nécessitant l’attention du client, ainsi que des messages diffusés par le super-administrateur. Chaque client peut marquer ces messages comme lus ; les messages actifs ciblant les clients sont aussi visibles par les clients qui s’inscrivent ultérieurement. |
 | **Paramètres** | Gestion du profil, du mot de passe et des véhicules associés au compte. |
 
 Les prestations proposées par défaut pour une demande de rendez-vous sont : révision/vidange, freinage, diagnostic électronique, climatisation, carrosserie ou autre. Le véhicule est facultatif pour une demande. Les demandes sont créées en attente de confirmation ; leur statut peut ensuite être affiché comme en attente, acceptée ou refusée.
@@ -202,6 +203,8 @@ L’administration dispose de deux consultations liées aux missions, accessible
 Ces historiques ne contiennent pas les coordonnées GPS précises, lesquelles sont supprimées à la clôture de la mission.
 
 La configuration actuelle des sièges est `SGK` (Siège Garage Kagnan), `ZGK` (Zone Industrielle Garage Kagnan) et `YGK` (Yamoussoukro Garage Kagnan).
+
+Depuis l’accueil super-administrateur, le raccourci **Message aux clients** ouvre la création d’un message dans les annonces système. Un message ciblant les clients apparaît dans la rubrique **Notifications** de leur portail ; il reste consultable tant qu’il est actif et dans sa période de diffusion.
 
 ## 8. Composants d’interface réutilisables
 

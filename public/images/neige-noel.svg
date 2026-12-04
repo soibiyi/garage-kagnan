@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+  <defs>
+    <path id="flocon" d="M0-12v24m-10-18 20 12m-20 0L10-6M0-12l-3 4m3-4 3 4M10-6l-5 .3m5-.3-2-4M10 6l-5-.3m5 .3-2 4M0 12l-3-4m3 4 3-4M-10 6l5-.3m-5 .3 2 4M-10-6l5 .3m-5-.3 2-4"/>
+  </defs>
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" opacity=".92">
+    <use href="#flocon" transform="translate(38 42) scale(.75)"/>
+    <use href="#flocon" transform="translate(210 132) scale(.68)"/>
+    <use href="#flocon" transform="translate(84 258) scale(.62)"/>
+  </g>
+  <g fill="none" stroke="#FFD36E" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" opacity=".98">
+    <use href="#flocon" transform="translate(144 62) scale(.62)"/>
+    <use href="#flocon" transform="translate(264 247) scale(.76)"/>
+    <use href="#flocon" transform="translate(24 176) scale(.58)"/>
+  </g>
+  <g fill="#FFE9AE">
+    <circle cx="111" cy="34" r="1.5"/>
+    <circle cx="280" cy="89" r="1.5"/>
+    <circle cx="147" cy="169" r="1.4"/>
+    <circle cx="165" cy="278" r="1.5"/>
+  </g>
+</svg>
