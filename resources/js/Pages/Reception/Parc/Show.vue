@@ -129,6 +129,11 @@ const getStatutBadge = (statut) => {
         en_cours: { text: 'En Réparation', class: 'bg-purple-100 text-purple-800' },
         attente_accord: { text: 'Attente Accord Devis', class: 'bg-rose-100 text-rose-800' },
     };
+
+    if (statut === 'atelier' && page.props.auth.user?.role === 'receptionniste') {
+        return { ...badges.atelier, text: 'En attente de devis' };
+    }
+
     return badges[statut] || { text: statut, class: 'bg-gray-100 text-gray-800' };
 };
 

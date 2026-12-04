@@ -1,8 +1,9 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 
+const page = usePage();
 const props = defineProps({
     interventions: Array,
     mecaniciens: Array,
@@ -74,7 +75,10 @@ const calculerTempsEcoule = (dateString) => {
 const getStatutBadge = (statut) => {
     const badges = {
         reception: { text: 'Sur le Parc (Réception)', class: 'bg-blue-50 text-blue-700 border border-blue-200' },
-        atelier: { text: 'En Atelier', class: 'bg-amber-50 text-amber-700 border border-amber-200' },
+        atelier: {
+            text: page.props.auth.user?.role === 'receptionniste' ? 'En attente de devis' : 'En Atelier',
+            class: 'bg-amber-50 text-amber-700 border border-amber-200',
+        },
         en_cours: { text: 'En Réparation', class: 'bg-purple-50 text-purple-700 border border-purple-200' },
         attente_accord: { text: 'Attente Accord Devis', class: 'bg-rose-50 text-rose-700 border border-rose-200' },
     };

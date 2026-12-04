@@ -31,8 +31,20 @@ const statutStyles = {
     attente_accord: 'k-badge--amber',
     accepte: 'k-badge--ok',
 };
-const getStatutLabel = (st) => statutLabels[st] || (st || '').replace(/_/g, ' ');
-const getStatutStyle = (st) => statutStyles[st] || 'k-badge--steel';
+const getStatutLabel = (st) => {
+    if (st === 'atelier' && user.value?.role === 'receptionniste') {
+        return 'En attente de devis';
+    }
+
+    return statutLabels[st] || (st || '').replace(/_/g, ' ');
+};
+const getStatutStyle = (st) => {
+    if (st === 'atelier' && user.value?.role === 'receptionniste') {
+        return 'k-badge--amber';
+    }
+
+    return statutStyles[st] || 'k-badge--steel';
+};
 
 /* ------------------------------------------------------------------ */
 /* Onglets (type de devis) + sous-onglets (statut) + recherche         */
