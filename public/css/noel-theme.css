@@ -4,13 +4,26 @@ body::before {
     inset: 0;
     background-image:
         url("/images/neige-noel.svg"),
+        url("/images/pere-noel.svg"),
+        url("/images/cadeaux-noel.svg"),
         radial-gradient(ellipse at 4% 8%, rgb(249 205 111 / 12%), transparent 38rem),
         radial-gradient(ellipse at 96% 92%, rgb(185 30 45 / 10%), transparent 40rem);
-    background-repeat: repeat, no-repeat, no-repeat;
-    background-size: 300px 300px, 100% 100%, 100% 100%;
+    background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+    background-size:
+        300px 300px,
+        clamp(120px, 22vw, 270px) auto,
+        clamp(100px, 18vw, 220px) auto,
+        100% 100%,
+        100% 100%;
+    background-position:
+        0 0,
+        calc(100% - 1.5rem) calc(100% - 1rem),
+        1.5rem calc(100% - 1rem),
+        0 0,
+        0 0;
     content: "";
     opacity: 0.34;
-    mix-blend-mode: screen;
+    mix-blend-mode: normal;
     pointer-events: none;
     animation: kg-noel-neige 32s linear infinite;
 }
@@ -35,7 +48,12 @@ body::after {
 
 @keyframes kg-noel-neige {
     to {
-        background-position: 0 300px, 0 0, 0 0;
+        background-position:
+            0 300px,
+            calc(100% - 1.5rem) calc(100% - 1rem),
+            1.5rem calc(100% - 1rem),
+            0 0,
+            0 0;
     }
 }
 
