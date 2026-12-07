@@ -171,6 +171,7 @@ Route::middleware('auth')->group(function () {
 // Espace de la secrétaire : checklist des tâches reçues
 Route::middleware(['auth', 'verified', 'role:secretaire'])->prefix('secretaire')->name('secretaire.')->group(function () {
     Route::get('/taches', [SecretaireController::class, 'index'])->name('index');
+    Route::get('/echeances', [SecretaireController::class, 'echeances'])->name('echeances');
     Route::patch('/taches/{tache}/statut', [SecretaireController::class, 'updateStatut'])->name('taches.statut');
     Route::post('/taches/{tache}/etapes', [SecretaireController::class, 'storeItem'])->name('items.store');
     Route::patch('/etapes/{item}', [SecretaireController::class, 'toggleItem'])->name('items.toggle');

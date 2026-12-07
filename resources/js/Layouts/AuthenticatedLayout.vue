@@ -53,7 +53,8 @@ const MENUS = {
         { label: 'Échéances véhicules', route: 'charge_client.vehicules.echeances.index', icon: 'fa-solid fa-calendar-days', match: ['charge_client.vehicules.echeances.*'] },
     ],
     secretaire: [
-        { label: 'Mes tâches', route: 'secretaire.index', icon: 'fa-solid fa-list-check', match: ['secretaire.*'] },
+        { label: 'Mes tâches', route: 'secretaire.index', icon: 'fa-solid fa-list-check', match: ['secretaire.index'] },
+        { label: 'Voir les échéances', route: 'secretaire.echeances', icon: 'fa-solid fa-calendar-days', match: ['secretaire.echeances'] },
     ],
     chauffeur: [
         { label: 'Missions', route: 'chauffeur.index', icon: 'fa-solid fa-truck-fast', match: ['chauffeur.*'] },

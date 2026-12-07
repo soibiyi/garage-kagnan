@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\SecretaireMessage;
 use App\Models\SecretaireTache;
+use App\Models\Client;
 use App\Models\User;
+use App\Models\Vehicule;
 use App\Notifications\SecretaireTacheAssignee;
 use App\Notifications\SecretaireTacheTerminee;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -62,6 +64,64 @@ class SecretariatTest extends TestCase
                 ->has('taches', 1)
                 ->where('taches.0.titre', 'Commander les filtres')
                 ->has('taches.0.items', 2));
+    }
+
+    public function test_secretaire_can_view_only_her_open_task_deadlines(): void
+    {
+        $tache = $this->creerTache([]);
+        SecretaireTache::create([
+            'secretaire_id' => User::factory()->create(['role' => 'secretaire'])->id,
+            'admin_id' => $this->admin->id,
+            'titre' => 'Tâche d’une autre secrétaire',
+            'echeance' => now()->addDays(2),
+            'priorite' => 'normale',
+        ]);
+        SecretaireTache::create([
+            'secretaire_id' => $this->secretaire->id,
+            'admin_id' => $this->admin->id,
+            'titre' => 'Tâche terminée',
+            'echeance' => now()->addDay(),
+            'priorite' => 'basse',
+            'statut' => 'terminee',
+        ]);
+
+        $this->actingAs($this->secretaire)
+            ->get(route('secretaire.echeances'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Secretaire/Echeances')
+                ->has('taches', 1)
+                ->where('taches.0.id', $tache->id));
+    }
+
+    public function test_secretary_deadlines_include_vehicle_insurance_sicta_and_oil_change(): void
+    {
+        $client = Client::create([
+            'nom' => 'Kone',
+            'prenom' => 'Awa',
+            'telephone' => '0700000000',
+            'siege' => 'SGK',
+        ]);
+        $vehicule = $client->vehicules()->create([
+            'immatriculation' => 'AB-123-CD',
+            'marque' => 'Toyota',
+            'modele' => 'Hilux',
+            'expiration_assurance' => now()->addDays(20)->toDateString(),
+            'expiration_sicta' => now()->subDay()->toDateString(),
+            'kilometrage' => 12000,
+            'kilometrage_prochaine_vidange' => 15000,
+        ]);
+
+        $this->actingAs($this->secretaire)
+            ->get(route('secretaire.echeances'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Secretaire/Echeances')
+                ->has('vehicules', 1)
+                ->where('vehicules.0.id', $vehicule->id)
+                ->where('vehicules.0.kilometrage_actuel_effectif', 12000)
+                ->where('vehicules.0.expiration_assurance', now()->addDays(20)->toDateString())
+                ->where('vehicules.0.expiration_sicta', now()->subDay()->toDateString()));
     }
 
     public function test_task_cannot_be_assigned_to_a_non_secretaire(): void
