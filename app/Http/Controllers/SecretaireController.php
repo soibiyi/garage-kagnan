@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\SecretaireTache;
 use App\Models\SecretaireTacheItem;
 use App\Models\User;
-use App\Models\Vehicule;
 use App\Notifications\SecretaireTacheTerminee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
@@ -45,53 +44,6 @@ class SecretaireController extends Controller
         return Inertia::render('Secretaire/Index', [
             'taches' => $actives,
             'terminees' => $terminees,
-        ]);
-    }
-
-    /** Affiche les échéances des tâches ouvertes de la secrétaire connectée. */
-    public function echeances(Request $request)
-    {
-        $taches = SecretaireTache::query()
-            ->where('secretaire_id', $request->user()->id)
-            ->where('statut', '!=', 'terminee')
-            ->orderBy('echeance')
-            ->get();
-
-        $vehicules = Vehicule::query()
-            ->select([
-                'id',
-                'immatriculation',
-                'marque',
-                'modele',
-                'expiration_assurance',
-                'expiration_sicta',
-                'kilometrage',
-                'kilometrage_actuel',
-                'kilometrage_derniere_vidange',
-                'kilometrage_prochaine_vidange',
-            ])
-            ->withMax('interventions', 'kilometrage')
-            ->where(function ($query) {
-                $query->whereNotNull('expiration_assurance')
-                    ->orWhereNotNull('expiration_sicta')
-                    ->orWhereNotNull('kilometrage_prochaine_vidange');
-            })
-            ->orderBy('immatriculation')
-            ->get()
-            ->map(function (Vehicule $vehicule) {
-                $vehicule->kilometrage_actuel_effectif = $vehicule->kilometrage_actuel
-                    ?? max(
-                        (int) $vehicule->kilometrage,
-                        (int) $vehicule->interventions_max_kilometrage,
-                        (int) $vehicule->kilometrage_derniere_vidange
-                    );
-
-                return $vehicule;
-            });
-
-        return Inertia::render('Secretaire/Echeances', [
-            'taches' => $taches,
-            'vehicules' => $vehicules,
         ]);
     }
 

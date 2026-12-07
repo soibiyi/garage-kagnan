@@ -1,12 +1,14 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 
 const props = defineProps({
     vehicules: { type: Object, required: true },
     filtres: { type: Object, required: true },
 });
+
+const estSecretaire = usePage().props.auth.user?.role === 'secretaire';
 
 const typesEcheance = [
     { champ: 'expiration_assurance', libelle: 'Assurance' },
@@ -187,6 +189,7 @@ onMounted(() => {
                         Voir tous les véhicules
                     </Link>
                     <button
+                        v-if="!estSecretaire"
                         type="button"
                         class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700"
                         @click="ouvrirExport"

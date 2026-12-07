@@ -54,7 +54,7 @@ const MENUS = {
     ],
     secretaire: [
         { label: 'Mes tâches', route: 'secretaire.index', icon: 'fa-solid fa-list-check', match: ['secretaire.index'] },
-        { label: 'Voir les échéances', route: 'secretaire.echeances', icon: 'fa-solid fa-calendar-days', match: ['secretaire.echeances'] },
+        { label: 'Voir les échéances', route: 'charge_client.vehicules.echeances.index', icon: 'fa-solid fa-calendar-days', match: ['charge_client.vehicules.echeances.*'] },
     ],
     chauffeur: [
         { label: 'Missions', route: 'chauffeur.index', icon: 'fa-solid fa-truck-fast', match: ['chauffeur.*'] },

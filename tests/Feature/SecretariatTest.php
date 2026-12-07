@@ -66,35 +66,7 @@ class SecretariatTest extends TestCase
                 ->has('taches.0.items', 2));
     }
 
-    public function test_secretaire_can_view_only_her_open_task_deadlines(): void
-    {
-        $tache = $this->creerTache([]);
-        SecretaireTache::create([
-            'secretaire_id' => User::factory()->create(['role' => 'secretaire'])->id,
-            'admin_id' => $this->admin->id,
-            'titre' => 'Tâche d’une autre secrétaire',
-            'echeance' => now()->addDays(2),
-            'priorite' => 'normale',
-        ]);
-        SecretaireTache::create([
-            'secretaire_id' => $this->secretaire->id,
-            'admin_id' => $this->admin->id,
-            'titre' => 'Tâche terminée',
-            'echeance' => now()->addDay(),
-            'priorite' => 'basse',
-            'statut' => 'terminee',
-        ]);
-
-        $this->actingAs($this->secretaire)
-            ->get(route('secretaire.echeances'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Secretaire/Echeances')
-                ->has('taches', 1)
-                ->where('taches.0.id', $tache->id));
-    }
-
-    public function test_secretary_deadlines_include_vehicle_insurance_sicta_and_oil_change(): void
+    public function test_secretaire_can_view_and_update_the_existing_vehicle_deadlines_page(): void
     {
         $client = Client::create([
             'nom' => 'Kone',
@@ -111,17 +83,51 @@ class SecretariatTest extends TestCase
             'kilometrage' => 12000,
             'kilometrage_prochaine_vidange' => 15000,
         ]);
+        $clientHorsSiege = Client::create([
+            'nom' => 'Traore',
+            'prenom' => 'Moussa',
+            'telephone' => '0700000001',
+            'siege' => 'ZGK',
+        ]);
+        $vehiculeHorsSiege = $clientHorsSiege->vehicules()->create([
+            'immatriculation' => 'ZY-456-XW',
+            'expiration_assurance' => now()->addDays(10)->toDateString(),
+        ]);
 
         $this->actingAs($this->secretaire)
-            ->get(route('secretaire.echeances'))
+            ->get(route('charge_client.vehicules.echeances.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Secretaire/Echeances')
-                ->has('vehicules', 1)
-                ->where('vehicules.0.id', $vehicule->id)
-                ->where('vehicules.0.kilometrage_actuel_effectif', 12000)
-                ->where('vehicules.0.expiration_assurance', now()->addDays(20)->toDateString())
-                ->where('vehicules.0.expiration_sicta', now()->subDay()->toDateString()));
+                ->component('ChargeClient/VehiculeEcheancesIndex')
+                ->has('vehicules.data', 1)
+                ->where('vehicules.data.0.id', $vehicule->id)
+                ->where('vehicules.data.0.expiration_assurance', now()->addDays(20)->toDateString())
+                ->where('vehicules.data.0.expiration_sicta', now()->subDay()->toDateString()));
+
+        $this->actingAs($this->secretaire)
+            ->patch(route('charge_client.vehicules.echeances.update', $vehicule), [
+                'expiration_assurance' => now()->addMonth()->toDateString(),
+                'expiration_sicta' => now()->addMonths(2)->toDateString(),
+                'kilometrage_actuel' => 13000,
+                'kilometrage_derniere_vidange' => 12000,
+                'kilometrage_prochaine_vidange' => 16000,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('vehicules', [
+            'id' => $vehicule->id,
+            'expiration_assurance' => now()->addMonth()->toDateString(),
+            'expiration_sicta' => now()->addMonths(2)->toDateString(),
+            'kilometrage_actuel' => 13000,
+            'kilometrage_derniere_vidange' => 12000,
+            'kilometrage_prochaine_vidange' => 16000,
+        ]);
+
+        $this->actingAs($this->secretaire)
+            ->patch(route('charge_client.vehicules.echeances.update', $vehiculeHorsSiege), [
+                'expiration_assurance' => now()->addMonth()->toDateString(),
+            ])
+            ->assertNotFound();
     }
 
     public function test_task_cannot_be_assigned_to_a_non_secretaire(): void

@@ -443,7 +443,7 @@ class ChargeClientController extends Controller
 
     public function updateVehiculeEcheances(Request $request, Vehicule $vehicule)
     {
-        abort_unless(in_array(auth()->user()->role, ['admin', 'charge_client'], true), 403);
+        abort_unless(in_array(auth()->user()->role, ['admin', 'charge_client', 'secretaire'], true), 403);
         $this->autoriserVehicule($vehicule);
 
         $validated = $request->validate([
@@ -461,7 +461,7 @@ class ChargeClientController extends Controller
 
     public function echeancesVehicules(Request $request)
     {
-        abort_unless(in_array(auth()->user()->role, ['admin', 'charge_client'], true), 403);
+        abort_unless(in_array(auth()->user()->role, ['admin', 'charge_client', 'secretaire'], true), 403);
 
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -469,7 +469,16 @@ class ChargeClientController extends Controller
             'type' => ['nullable', 'in:expiration_assurance,expiration_sicta,vidange'],
         ]);
 
-        $vehicules = $this->vehiculesEcheancesAccessibles()
+        $vehicules = (auth()->user()->role === 'secretaire'
+            ? Vehicule::query()->where(function ($vehicules) {
+                $vehicules->whereHas('interventions', fn ($interventions) => $interventions->duSiege());
+
+                $siege = auth()->user()->siege;
+                if ($siege) {
+                    $vehicules->orWhereHas('client', fn ($client) => $client->where('siege', $siege));
+                }
+            })
+            : $this->vehiculesEcheancesAccessibles())
             ->with('client:id,nom,prenom')
             ->withMax('interventions', 'kilometrage')
             ->when($filters['vehicule'] ?? null, fn ($query, $id) => $query->whereKey($id))
