@@ -638,6 +638,16 @@ const imprimerFiche = () => window.print();
                             </div>
 
                             <div class="flex shrink-0 items-center gap-2">
+                                <a
+                                    v-if="modal.intervention.validation_client"
+                                    :href="route('reception.diagnostic.pdf', modal.intervention.id)"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3.5 text-xs font-bold text-[#E11D48] shadow-sm transition hover:bg-red-50 active:scale-95"
+                                >
+                                    <i class="fa-solid fa-file-pdf text-[11px]"></i>
+                                    <span class="hidden sm:inline">Fiche diagnostic</span>
+                                </a>
                                 <button
                                     v-if="modal.intervention.devis"
                                     type="button"

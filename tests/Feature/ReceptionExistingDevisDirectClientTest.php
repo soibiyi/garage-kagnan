@@ -130,6 +130,44 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
             );
     }
 
+    public function test_diagnostic_pdf_is_available_to_reception_mechanic_and_charge_client(): void
+    {
+        $client = Client::create([
+            'nom' => 'Konan',
+            'prenom' => 'Eric',
+            'telephone' => '0700000040',
+            'siege' => 'SGK',
+        ]);
+        $vehicule = Vehicule::create([
+            'client_id' => $client->id,
+            'immatriculation' => 'SGK-PDF-001',
+            'marque' => 'Toyota',
+            'modele' => 'Corolla',
+        ]);
+        $intervention = Intervention::create([
+            'vehicule_id' => $vehicule->id,
+            'siege' => 'SGK',
+            'circuit' => 'normal',
+            'kilometrage' => 12000,
+            'ressenti_client' => 'Bruit anormal au freinage.',
+            'validation_client' => true,
+            'date_validation_client' => now(),
+            'statut' => 'reception',
+        ]);
+
+        foreach (['receptionniste', 'mecanicien', 'charge_client'] as $role) {
+            $user = User::factory()->create([
+                'role' => $role,
+                'siege' => 'SGK',
+            ]);
+
+            $this->actingAs($user)
+                ->get(route('reception.diagnostic.pdf', $intervention))
+                ->assertOk()
+                ->assertHeader('content-type', 'application/pdf');
+        }
+    }
+
     public function test_new_direct_quote_client_is_assigned_to_the_current_siege(): void
     {
         $staff = User::factory()->create([
