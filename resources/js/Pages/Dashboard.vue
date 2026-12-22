@@ -456,10 +456,6 @@ const logout = () => {
                                     </p>
 
                                     <div class="mt-4 flex gap-2 border-t border-[var(--k-line)] pt-3">
-                                        <Link :href="routeConsulter(item)" class="k-btn k-btn--dark flex-1 justify-center">
-                                            <span>Consulter</span>
-                                            <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
-                                        </Link>
                                         <button
                                             v-if="estReceptionniste && item.ressenti_client"
                                             type="button"
@@ -470,6 +466,10 @@ const logout = () => {
                                             <i class="fa-solid fa-file-pdf text-xs" aria-hidden="true"></i>
                                             <span>Fiche PDF</span>
                                         </button>
+                                        <Link :href="routeConsulter(item)" class="k-btn k-btn--dark flex-1 justify-center">
+                                            <span>Consulter</span>
+                                            <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
+                                        </Link>
                                         <button type="button" @click="demanderSuppression(item)" class="k-btn k-btn--ghost k-btn--danger" aria-label="Supprimer ce dossier">
                                             <i class="fa-solid fa-trash text-xs" aria-hidden="true"></i>
                                         </button>
@@ -512,10 +512,6 @@ const logout = () => {
                                             </td>
                                             <td class="whitespace-nowrap px-5 py-4">
                                                 <div class="flex items-center justify-end gap-1">
-                                                    <Link :href="routeConsulter(item)" class="k-btn k-btn--text">
-                                                        <span>Consulter</span>
-                                                        <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
-                                                    </Link>
                                                     <button
                                                         v-if="estReceptionniste && item.ressenti_client"
                                                         type="button"
@@ -526,6 +522,10 @@ const logout = () => {
                                                         <i class="fa-solid fa-file-pdf text-xs" aria-hidden="true"></i>
                                                         <span>Fiche PDF</span>
                                                     </button>
+                                                    <Link :href="routeConsulter(item)" class="k-btn k-btn--text">
+                                                        <span>Consulter</span>
+                                                        <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
+                                                    </Link>
                                                     <button type="button" @click="demanderSuppression(item)" class="k-btn k-btn--text k-btn--danger" aria-label="Supprimer ce dossier" title="Supprimer ce dossier">
                                                         <i class="fa-solid fa-trash text-xs" aria-hidden="true"></i>
                                                     </button>

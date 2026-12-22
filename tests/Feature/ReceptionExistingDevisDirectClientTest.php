@@ -261,6 +261,24 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
                 ->where('vehicule.interventions.0.devis.id', $devis->id)
                 ->where('vehicule.interventions.0.facture.numero_facture', 'SGK-FAC-TEST-001')
             );
+
+        $this->actingAs($admin)
+            ->get(route('administration.factures.show', $intervention))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Administration/Factures/Show')
+                ->where('dossier.id', $intervention->id)
+                ->where('resume.numero', 'F/1/ADMI/' . $devis->id . '/' . $devis->created_at->format('Y'))
+            );
+
+        $this->actingAs($admin)
+            ->get(route('administration.facturation.show', $intervention))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Administration/FacturationShow')
+                ->where('dossier.id', $intervention->id)
+                ->where('dossier.devis.id', $devis->id)
+            );
     }
 
     public function test_new_direct_quote_client_is_assigned_to_the_current_siege(): void

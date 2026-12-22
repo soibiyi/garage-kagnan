@@ -224,15 +224,6 @@ const filteredInterventions = computed(() => {
                                         </td>
                                         <td class="px-6 py-4 text-right">
                                             <div class="flex items-center justify-end gap-2">
-                                                <Link 
-                                                    :href="route('parc.show', item.id)" 
-                                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-[#0B0F19] text-xs font-bold rounded-xl transition shadow-xs"
-                                                    title="Voir toutes les informations"
-                                                >
-                                                    <i class="fa-solid fa-magnifying-glass text-[10px]"></i>
-                                                    <span>Infos</span>
-                                                </Link>
-
                                                 <button
                                                     v-if="estReceptionniste && item.ressenti_client"
                                                     type="button"
@@ -243,6 +234,15 @@ const filteredInterventions = computed(() => {
                                                     <i class="fa-solid fa-file-pdf text-[10px]"></i>
                                                     <span>Fiche PDF</span>
                                                 </button>
+
+                                                <Link 
+                                                    :href="route('parc.show', item.id)" 
+                                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-[#0B0F19] text-xs font-bold rounded-xl transition shadow-xs"
+                                                    title="Voir toutes les informations"
+                                                >
+                                                    <i class="fa-solid fa-magnifying-glass text-[10px]"></i>
+                                                    <span>Infos</span>
+                                                </Link>
 
                                                 <button 
                                                     type="button"

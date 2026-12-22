@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import SiegeSwitcher from '@/Components/SiegeSwitcher.vue';
+import EmbeddedPageModal from '@/Components/EmbeddedPageModal.vue';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import {
     faCar,
@@ -48,7 +49,15 @@ const STATUTS = {
 /* -------------------------------------------------------------------------- */
 
 const lienDetail = (v) => route('charge_client.vehicules.infos', v.id);
-const lienDocument = (v) => `${route('charge_client.vehicules.infos', v.id)}#document`;
+const documentUrl = ref(null);
+const documentTitle = ref('Devis');
+
+const ouvrirDocument = (v) => {
+    documentTitle.value = v.documentType === 'facture' ? 'Facture' : 'Devis';
+    documentUrl.value = v.documentType === 'facture'
+        ? route('administration.factures.show', v.ot.id)
+        : route('administration.facturation.show', v.ot.id);
+};
 
 /* -------------------------------------------------------------------------- */
 /* Recherche et filtre (conservés dans l'URL)                                  */
@@ -387,14 +396,15 @@ const pluriel = (n) => (n > 1 ? 's' : '');
                                 <FontAwesomeIcon :icon="faEye" class="text-[10px]" />
                                 <span>Consulter</span>
                             </Link>
-                            <Link
+                            <button
                                 v-if="v.documentType"
-                                :href="lienDocument(v)"
+                                type="button"
+                                @click="ouvrirDocument(v)"
                                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C8102E]/30 bg-white text-[#C8102E] text-xs font-bold transition hover:bg-red-50 active:scale-95"
                             >
                                 <i class="fa-solid fa-file-invoice text-[10px]"></i>
                                 <span>{{ v.documentType === 'facture' ? 'Voir facture' : 'Voir devis' }}</span>
-                            </Link>
+                            </button>
                         </div>
                     </li>
                 </ul>
@@ -506,14 +516,15 @@ const pluriel = (n) => (n > 1 ? 's' : '');
 
                                     <!-- Actions (Bouton Consulter) -->
                                     <td class="py-4 px-4 text-right">
-                                        <Link
+                                        <button
                                             v-if="v.documentType"
-                                            :href="lienDocument(v)"
+                                            type="button"
+                                            @click="ouvrirDocument(v)"
                                             class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#C8102E]/30 bg-white text-[#C8102E] text-xs font-bold transition hover:bg-red-50 active:scale-95 shadow-sm mr-2"
                                         >
                                             <i class="fa-solid fa-file-invoice text-xs"></i>
                                             <span>{{ v.documentType === 'facture' ? 'Facture' : 'Devis' }}</span>
-                                        </Link>
+                                        </button>
                                         <Link
                                             :href="lienDetail(v)"
                                             class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-900 text-white text-xs font-bold transition hover:bg-gray-800 active:scale-95 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C8102E]/40"
@@ -527,6 +538,13 @@ const pluriel = (n) => (n > 1 ? 's' : '');
                         </table>
                     </div>
                 </div>
+
+                <EmbeddedPageModal
+                    :show="!!documentUrl"
+                    :url="documentUrl"
+                    :title="documentTitle"
+                    @close="documentUrl = null"
+                />
             </template>
 
         </div>
