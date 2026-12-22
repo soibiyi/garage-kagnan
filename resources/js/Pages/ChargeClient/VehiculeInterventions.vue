@@ -57,7 +57,7 @@ const fcfa = (n) => `${fmt(n)} FCFA`;
 /* Règles métier existantes (inchangées)                               */
 /* ------------------------------------------------------------------ */
 const LIBELLES_STATUT = {
-    atelier: 'En atelier',
+    atelier: 'En attente devis',
     attente_accord: "En attente d'accord client",
     accepte: 'Devis accepté',
     livre: 'Intervention terminée (véhicule livré)',
@@ -135,6 +135,13 @@ const numeroDevis = (devis) => {
     const d = new Date(devis.created_at);
     return `D/1/ADMI/${devis.id}/${isNaN(d) ? '' : d.getFullYear()}`;
 };
+
+const titreDocument = (intervention) =>
+    intervention?.facture ? 'Facture' : 'Devis';
+const numeroDocument = (intervention) =>
+    intervention?.facture?.numero_facture || numeroDevis(intervention?.devis);
+const dateDocument = (intervention) =>
+    intervention?.facture?.date_facture || intervention?.devis?.created_at;
 
 /* ------------------------------------------------------------------ */
 /* Règlement                                                           */
@@ -692,10 +699,10 @@ const imprimerFiche = () => window.print();
                                             class="mb-1 rounded px-2 py-0.5 text-center text-[11px] font-bold uppercase tracking-wider"
                                             :class="modal.valide ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
                                         >
-                                            {{ modal.valide ? 'Facture / Devis Validé' : 'Devis Proposé' }}
+                                            {{ titreDocument(modal.intervention) }}
                                         </p>
-                                        <p class="mb-0.5 text-[11px] text-gray-700"><span class="font-semibold text-gray-900">N° :</span> {{ numeroDevis(modal.intervention.devis) }}</p>
-                                        <p class="mb-0.5 text-[11px] text-gray-700"><span class="font-semibold text-gray-900">Date :</span> {{ formatDateCourte(modal.intervention.devis.created_at) }}</p>
+                                        <p class="mb-0.5 text-[11px] text-gray-700"><span class="font-semibold text-gray-900">N° :</span> {{ numeroDocument(modal.intervention) }}</p>
+                                        <p class="mb-0.5 text-[11px] text-gray-700"><span class="font-semibold text-gray-900">Date :</span> {{ formatDateCourte(dateDocument(modal.intervention)) }}</p>
                                         <p class="text-[11px] text-gray-700">
                                             <span class="font-semibold text-gray-900">Statut :</span>
                                             <span class="font-semibold capitalize text-[#E11D48]">{{ (modal.intervention.devis.statut || '').replace(/_/g, ' ') }}</span>

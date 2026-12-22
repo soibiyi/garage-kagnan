@@ -766,7 +766,8 @@ class ChargeClientController extends Controller
 
         $vehicule->load([
             'client',
-            'interventions' => $this->dossiersDuSiege(),
+            'interventions' => fn ($query) => $this->dossiersDuSiege()($query)
+                ->with(['devis.lignes', 'facture.paiements']),
         ]);
 
         return Inertia::render('ChargeClient/VehiculeInfos', [

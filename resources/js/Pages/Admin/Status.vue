@@ -36,7 +36,7 @@ const ORDRE = ['attente_accord', 'reception', 'atelier', 'en_cours', 'accepte', 
 const STATUTS = {
     attente_accord: { text: 'Attente accord devis', classe: 'bg-[#C8102E]/10 text-[#C8102E] ring-[#C8102E]/30' },
     reception:      { text: 'Sur le parc',          classe: 'bg-blue-50 text-blue-700 ring-blue-200' },
-    atelier:        { text: 'En atelier',           classe: 'bg-amber-50 text-amber-700 ring-amber-200' },
+    atelier:        { text: 'En attente devis',    classe: 'bg-amber-50 text-amber-700 ring-amber-200' },
     en_cours:       { text: 'En réparation',        classe: 'bg-purple-50 text-purple-700 ring-purple-200' },
     accepte:        { text: 'Devis accepté',        classe: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
     livre:          { text: 'Livré',                classe: 'bg-gray-100 text-gray-500 ring-gray-200' },
@@ -48,6 +48,7 @@ const STATUTS = {
 /* -------------------------------------------------------------------------- */
 
 const lienDetail = (v) => route('charge_client.vehicules.infos', v.id);
+const lienDocument = (v) => `${route('charge_client.vehicules.infos', v.id)}#document`;
 
 /* -------------------------------------------------------------------------- */
 /* Recherche et filtre (conservés dans l'URL)                                  */
@@ -125,6 +126,7 @@ const vehiculesEnrichis = computed(() =>
             nomComplet: v.client ? `${v.client.nom ?? ''} ${v.client.prenom ?? ''}`.trim() : '',
             nomVehicule: `${v.marque ?? ''} ${v.modele ?? ''}`.trim(),
             nomChargeClient,
+            documentType: ot?.facture ? 'facture' : (ot?.devis ? 'devis' : null),
             texte: normaliser([
                 v.immatriculation,
                 v.marque,
@@ -385,6 +387,14 @@ const pluriel = (n) => (n > 1 ? 's' : '');
                                 <FontAwesomeIcon :icon="faEye" class="text-[10px]" />
                                 <span>Consulter</span>
                             </Link>
+                            <Link
+                                v-if="v.documentType"
+                                :href="lienDocument(v)"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C8102E]/30 bg-white text-[#C8102E] text-xs font-bold transition hover:bg-red-50 active:scale-95"
+                            >
+                                <i class="fa-solid fa-file-invoice text-[10px]"></i>
+                                <span>{{ v.documentType === 'facture' ? 'Voir facture' : 'Voir devis' }}</span>
+                            </Link>
                         </div>
                     </li>
                 </ul>
@@ -496,6 +506,14 @@ const pluriel = (n) => (n > 1 ? 's' : '');
 
                                     <!-- Actions (Bouton Consulter) -->
                                     <td class="py-4 px-4 text-right">
+                                        <Link
+                                            v-if="v.documentType"
+                                            :href="lienDocument(v)"
+                                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#C8102E]/30 bg-white text-[#C8102E] text-xs font-bold transition hover:bg-red-50 active:scale-95 shadow-sm mr-2"
+                                        >
+                                            <i class="fa-solid fa-file-invoice text-xs"></i>
+                                            <span>{{ v.documentType === 'facture' ? 'Facture' : 'Devis' }}</span>
+                                        </Link>
                                         <Link
                                             :href="lienDetail(v)"
                                             class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-900 text-white text-xs font-bold transition hover:bg-gray-800 active:scale-95 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C8102E]/40"

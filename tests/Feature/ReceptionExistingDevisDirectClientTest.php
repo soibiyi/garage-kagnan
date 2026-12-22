@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\Devis;
+use App\Models\Facture;
 use App\Models\Intervention;
 use App\Models\User;
 use App\Models\Vehicule;
@@ -166,6 +168,65 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
                 ->assertOk()
                 ->assertHeader('content-type', 'application/pdf');
         }
+    }
+
+    public function test_vehicle_status_exposes_quote_and_invoice_with_invoice_priority(): void
+    {
+            $admin = User::factory()->create([
+                'role' => 'admin',
+                'siege' => 'SGK',
+            ]);
+            $client = Client::create([
+                'nom' => 'Bamba',
+                'prenom' => 'Jean',
+                'telephone' => '0700000050',
+                'siege' => 'SGK',
+            ]);
+            $vehicule = Vehicule::create([
+                'client_id' => $client->id,
+                'immatriculation' => 'SGK-DOC-001',
+                'marque' => 'Toyota',
+                'modele' => 'RAV4',
+            ]);
+            $intervention = Intervention::create([
+                'vehicule_id' => $vehicule->id,
+                'siege' => 'SGK',
+                'circuit' => 'normal',
+                'kilometrage' => 25000,
+                'statut' => 'atelier',
+            ]);
+            $devis = Devis::create([
+                'intervention_id' => $intervention->id,
+                'statut' => 'valide',
+                'montant_total_ttc' => 100000,
+            ]);
+            (new Facture)->forceFill([
+                'intervention_id' => $intervention->id,
+                'devis_id' => $devis->id,
+                'numero_facture' => 'SGK-FAC-TEST-001',
+                'montant_total' => 100000,
+                'montant_paye' => 0,
+                'statut' => 'impayee',
+            ])->save();
+
+            $this->actingAs($admin)
+                ->get(route('admin.vehicules.status'))
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page
+                    ->component('Admin/Status')
+                    ->has('vehicules', 1)
+                    ->where('vehicules.0.interventions.0.devis.id', $devis->id)
+                    ->where('vehicules.0.interventions.0.facture.numero_facture', 'SGK-FAC-TEST-001')
+                );
+
+        $this->actingAs($admin)
+            ->get(route('charge_client.vehicules.infos', $vehicule))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('ChargeClient/VehiculeInfos')
+                ->where('vehicule.interventions.0.devis.id', $devis->id)
+                ->where('vehicule.interventions.0.facture.numero_facture', 'SGK-FAC-TEST-001')
+            );
     }
 
     public function test_new_direct_quote_client_is_assigned_to_the_current_siege(): void

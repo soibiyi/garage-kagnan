@@ -47,7 +47,7 @@ const statutsAvantLivraison = [
     { value: 'en_essai', label: 'En essai' },
     { value: 'diagnostic', label: 'En diagnostic' },
     { value: 'devis', label: 'Devis en cours' },
-    { value: 'atelier', label: 'En atelier' },
+    { value: 'atelier', label: 'En attente devis' },
     { value: 'en_cours', label: 'En réparation' },
     { value: 'attente_accord', label: 'Attente accord devis' },
     { value: 'accepte', label: 'Devis accepté' },
@@ -106,6 +106,36 @@ const receptionChoisie = ref(receptions.value[0]?.id ?? null);
 
 const fiche = computed(() => receptions.value.find((r) => r.id === receptionChoisie.value) || null);
 
+const documentActuel = computed(() => {
+    if (!fiche.value) return null;
+    if (fiche.value.facture) {
+        const lignes = (fiche.value.devis?.lignes || []).filter((ligne) =>
+            ligne.is_accepted === true || Number(ligne.is_accepted) === 1
+        );
+        return {
+            type: 'facture',
+            numero: fiche.value.facture.numero_facture,
+            date: fiche.value.facture.date_facture,
+            lignes,
+        };
+    }
+    if (fiche.value.devis) {
+        return {
+            type: 'devis',
+            numero: `D/1/ADMI/${fiche.value.devis.id}/${new Date(fiche.value.devis.created_at).getFullYear()}`,
+            date: fiche.value.devis.created_at,
+            lignes: fiche.value.devis.lignes || [],
+        };
+    }
+    return null;
+});
+
+const totalDocument = computed(() => {
+    const lignes = documentActuel.value?.lignes || [];
+    const total = lignes.reduce((somme, ligne) => somme + Number(ligne.montant_ttc || 0), 0);
+    return Math.round(total * 1.03);
+});
+
 /* ------------------------------------------------------------------ */
 /* Utilitaires                                                         */
 /* ------------------------------------------------------------------ */
@@ -142,7 +172,7 @@ const kilometrage = (valeur) =>
 const getStatutBadge = (statut) => {
     const badges = {
         reception: { text: 'Sur le parc (réception)', classe: 'bg-blue-50 text-blue-700 ring-blue-200' },
-        atelier: { text: 'En atelier', classe: 'bg-amber-50 text-amber-700 ring-amber-200' },
+        atelier: { text: 'En attente devis', classe: 'bg-amber-50 text-amber-700 ring-amber-200' },
         en_cours: { text: 'En réparation', classe: 'bg-purple-50 text-purple-700 ring-purple-200' },
         attente_accord: { text: 'Attente accord devis', classe: 'bg-[#E11D48]/10 text-[#E11D48] ring-[#E11D48]/25' },
         accepte: { text: 'Devis accepté', classe: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
@@ -290,6 +320,61 @@ const photosSupplementaires = computed(() => {
                         </div>
                     </div>
                 </div>
+
+                <section
+                    v-if="documentActuel"
+                    id="document"
+                    class="scroll-mt-24 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6"
+                >
+                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4">
+                        <div>
+                            <h3 class="flex items-center gap-2 text-base font-black text-[#0B0F19]">
+                                <i class="fa-solid fa-file-invoice text-[#E11D48]"></i>
+                                {{ documentActuel.type === 'facture' ? 'Facture' : 'Devis' }}
+                            </h3>
+                            <p class="mt-1 text-xs font-medium text-[#8A8D8F]">
+                                {{ documentActuel.numero || 'Numéro non renseigné' }}
+                                <template v-if="documentActuel.date"> · {{ dateOuVide(documentActuel.date) }}</template>
+                            </p>
+                        </div>
+                        <span
+                            class="rounded-lg px-2.5 py-1 text-xs font-bold ring-1 ring-inset"
+                            :class="documentActuel.type === 'facture'
+                                ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                                : 'bg-amber-50 text-amber-700 ring-amber-200'"
+                        >
+                            {{ documentActuel.type === 'facture' ? 'Facture prioritaire' : 'Devis proposé' }}
+                        </span>
+                    </div>
+
+                    <div v-if="documentActuel.lignes.length" class="mt-4 overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-[#F8FAFC] text-[#8A8D8F]">
+                                <tr>
+                                    <th class="px-3 py-2 font-bold">Désignation</th>
+                                    <th class="px-3 py-2 text-right font-bold">Qté</th>
+                                    <th class="px-3 py-2 text-right font-bold">Montant TTC</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                <tr v-for="ligne in documentActuel.lignes" :key="ligne.id">
+                                    <td class="px-3 py-2.5 font-medium text-[#0B0F19]">{{ ligne.designation }}</td>
+                                    <td class="px-3 py-2.5 text-right text-gray-600">{{ ligne.quantite }}</td>
+                                    <td class="px-3 py-2.5 text-right font-bold text-[#0B0F19]">
+                                        {{ Number(ligne.montant_ttc || 0).toLocaleString('fr-FR') }} FCFA
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p v-else class="mt-4 text-xs font-medium text-[#8A8D8F]">Aucune ligne enregistrée.</p>
+
+                    <div class="mt-4 flex justify-end border-t border-gray-100 pt-4">
+                        <p class="text-sm font-black text-[#0B0F19]">
+                            Total TTC : <span class="text-[#E11D48]">{{ totalDocument.toLocaleString('fr-FR') }} FCFA</span>
+                        </p>
+                    </div>
+                </section>
 
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
 

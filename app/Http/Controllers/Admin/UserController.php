@@ -423,6 +423,8 @@ public function vehiculesStatus()
         'interventions' => function ($q) use ($siege) {
             $q->when($siege, fn ($i) => $i->where('siege', $siege))->latest();
         },
+        'interventions.devis.lignes',
+        'interventions.facture.paiements',
     ])
         ->when($siege, fn ($q) => $q->whereHas('interventions', fn ($i) => $i->where('siege', $siege)))
         ->latest()
