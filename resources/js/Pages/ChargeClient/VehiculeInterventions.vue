@@ -653,7 +653,7 @@ const imprimerFiche = () => window.print();
 
                             <div class="flex shrink-0 items-center gap-2">
                                 <button
-                                    v-if="modal.intervention.validation_client"
+                                    v-if="modal.intervention.ressenti_client"
                                     type="button"
                                     @click="ouvrirFichePdf(modal.intervention.id)"
                                     class="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3.5 text-xs font-bold text-[#E11D48] shadow-sm transition hover:bg-red-50 active:scale-95"

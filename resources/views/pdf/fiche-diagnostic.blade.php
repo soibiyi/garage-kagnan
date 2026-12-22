@@ -64,10 +64,14 @@
     </table>
 
     <h2>Validation du client</h2>
-    <p>
-        Je confirme que le ressenti indiqué ci-dessus est exact et autorise Garage Kagnan à réaliser le diagnostic technique du véhicule.
-        Cette fiche est destinée à être signée au moment de la réception.
-    </p>
+    @if ($intervention->validation_client)
+        <p>
+            Je confirme que le ressenti indiqué ci-dessus est exact et autorise Garage Kagnan à réaliser le diagnostic technique du véhicule.
+            Cette fiche est destinée à être signée au moment de la réception.
+        </p>
+    @else
+        <p>Ressenti enregistré. La validation du client n'est pas encore enregistrée.</p>
+    @endif
     <table>
         <tr>
             <td class="signature"><strong>Signature du client</strong><br><span class="small">Précédée de la mention « Lu et approuvé »</span></td>

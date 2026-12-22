@@ -375,7 +375,7 @@ class ReceptionController extends Controller
     public function diagnosticPdf(Intervention $intervention)
     {
         abort_unless($intervention->estVisiblePar(auth()->user()), 403);
-        abort_unless($intervention->validation_client && filled($intervention->ressenti_client), 404);
+        abort_unless(filled($intervention->ressenti_client), 404);
 
         $intervention->load(['vehicule.client', 'receptionniste']);
 

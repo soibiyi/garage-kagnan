@@ -208,7 +208,7 @@ const filteredInterventions = computed(() => {
                                             </Link>
 
                                             <button
-                                                v-if="item.validation_client"
+                                                v-if="item.ressenti_client"
                                                 type="button"
                                                 @click="ouvrirFichePdf(item.id)"
                                                 class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E11D48]/30 hover:bg-[#E11D48]/10 text-[#E11D48] text-xs font-semibold rounded-xl transition-all shadow-xs"

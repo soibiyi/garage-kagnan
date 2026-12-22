@@ -170,6 +170,40 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
         }
     }
 
+    public function test_diagnostic_pdf_button_data_does_not_require_validation_flag(): void
+    {
+        $client = Client::create([
+            'nom' => 'Kone',
+            'prenom' => 'Mamadou',
+            'telephone' => '0700000060',
+            'siege' => 'SGK',
+        ]);
+        $vehicule = Vehicule::create([
+            'client_id' => $client->id,
+            'immatriculation' => 'SGK-RESSENTI-001',
+            'marque' => 'Honda',
+            'modele' => 'CR-V',
+        ]);
+        $intervention = Intervention::create([
+            'vehicule_id' => $vehicule->id,
+            'siege' => 'SGK',
+            'circuit' => 'normal',
+            'kilometrage' => 18000,
+            'ressenti_client' => 'Le moteur cale au démarrage.',
+            'validation_client' => false,
+            'statut' => 'reception',
+        ]);
+        $receptionniste = User::factory()->create([
+            'role' => 'receptionniste',
+            'siege' => 'SGK',
+        ]);
+
+        $this->actingAs($receptionniste)
+            ->get(route('reception.diagnostic.pdf', $intervention))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
+
     public function test_vehicle_status_exposes_quote_and_invoice_with_invoice_priority(): void
     {
             $admin = User::factory()->create([
