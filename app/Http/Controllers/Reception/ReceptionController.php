@@ -369,8 +369,7 @@ class ReceptionController extends Controller
             'photos_supplementaires' => $photosSupplementaires ?: null,
         ]);
 
-        return redirect()->route('reception.diagnostic.pdf', $intervention)
-            ->with('success', "Fiche de réception enregistrée. N° OT : {$numeroOt}");
+        return Inertia::location(route('reception.diagnostic.pdf', $intervention));
     }
 
     public function diagnosticPdf(Intervention $intervention)
@@ -387,6 +386,6 @@ class ReceptionController extends Controller
 
         $nomFichier = str_replace('/', '-', $intervention->numero_ot);
 
-        return $pdf->download('fiche-diagnostic-' . $nomFichier . '.pdf');
+        return $pdf->stream('fiche-diagnostic-' . $nomFichier . '.pdf');
     }
 }

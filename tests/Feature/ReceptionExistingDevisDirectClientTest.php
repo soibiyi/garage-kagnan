@@ -55,7 +55,8 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
                 ->where('clients.0.vehicules.0.interventions.0.siege', 'SGK')
             );
 
-        $response = $this->actingAs($receptionniste)
+        $response = $this->withHeader('X-Inertia', 'true')
+            ->actingAs($receptionniste)
             ->post(route('reception.store'), [
                 'client_id' => $client->id,
                 'siege' => 'SGK',
@@ -74,7 +75,8 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
             ]);
 
         $intervention = Intervention::where('vehicule_id', $vehicule->id)->latest('id')->firstOrFail();
-        $response->assertRedirect(route('reception.diagnostic.pdf', $intervention));
+        $response->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', route('reception.diagnostic.pdf', $intervention));
 
         $this->assertSame(1, Vehicule::where('client_id', $client->id)->count());
         $this->assertSame(2, Intervention::where('vehicule_id', $vehicule->id)->count());
@@ -87,7 +89,8 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
             'validation_client' => true,
         ]);
 
-        $this->actingAs($receptionniste)
+        $this->withoutHeader('X-Inertia')
+            ->actingAs($receptionniste)
             ->get(route('reception.diagnostic.pdf', $intervention))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
@@ -198,7 +201,8 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
                 ->where('clients.0.vehicules.0.immatriculation', 'PORTAL-CLIENT-001')
             );
 
-        $response = $this->actingAs($receptionniste)
+        $response = $this->withHeader('X-Inertia', 'true')
+            ->actingAs($receptionniste)
             ->post(route('reception.store'), [
                 'client_id' => $client->id,
                 'siege' => 'SGK',
@@ -220,7 +224,8 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
             ]);
 
         $intervention = Intervention::where('vehicule_id', $vehicule->id)->latest('id')->firstOrFail();
-        $response->assertRedirect(route('reception.diagnostic.pdf', $intervention));
+        $response->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', route('reception.diagnostic.pdf', $intervention));
 
         $this->assertSame(1, Vehicule::where('client_id', $client->id)->count());
         $this->assertDatabaseHas('interventions', [

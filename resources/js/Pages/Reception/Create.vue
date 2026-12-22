@@ -35,6 +35,7 @@ const showCameraModal = ref(false);
 const currentCameraField = ref(null);
 const videoRef = ref(null);
 const mediaStream = ref(null);
+const cameraReady = ref(false);
 
 // Photos : 4 obligatoires + photos supplémentaires facultatives (10 photos maximum au total)
 const PHOTOS_OBLIGATOIRES = {
@@ -487,6 +488,7 @@ const cameraLabel = computed(() =>
 
 const openLiveCamera = async (field) => {
     photoMessage.value = '';
+    cameraReady.value = false;
 
     if (field === 'extra' && !peutAjouterSup.value) {
         photoMessage.value = `Maximum atteint : ${MAX_PHOTOS_TOTAL} photos au total.`;
@@ -503,10 +505,19 @@ const openLiveCamera = async (field) => {
     await nextTick();
 
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' } }, // Priorité caméra arrière
-            audio: false
-        });
+        let stream;
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: 'environment' } },
+                audio: false,
+            });
+        } catch {
+            // Certains navigateurs ne prennent pas en charge la contrainte de caméra arrière.
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: true,
+                audio: false,
+            });
+        }
 
         // La modale a été fermée pendant l'autorisation : on libère la caméra
         if (!showCameraModal.value) {
@@ -517,6 +528,16 @@ const openLiveCamera = async (field) => {
         mediaStream.value = stream;
         if (videoRef.value) {
             videoRef.value.srcObject = stream;
+            await videoRef.value.play();
+            await new Promise((resolve) => {
+                const verifierDimensions = () => {
+                    if (videoRef.value?.videoWidth) resolve();
+                };
+                videoRef.value.addEventListener('loadedmetadata', verifierDimensions, { once: true });
+                videoRef.value.addEventListener('canplay', verifierDimensions, { once: true });
+                window.setTimeout(resolve, 1500);
+            });
+            cameraReady.value = videoRef.value.videoWidth > 0;
         }
     } catch (erreurCamera) {
         closeCameraModal();
@@ -526,7 +547,10 @@ const openLiveCamera = async (field) => {
 
 const capturePhotoFromLive = async () => {
     const video = videoRef.value;
-    if (!video || !video.videoWidth) return;
+    if (!cameraReady.value || !video || !video.videoWidth) {
+        photoMessage.value = "La caméra n'est pas encore prête. Attendez quelques secondes puis réessayez.";
+        return;
+    }
 
     // Image réduite dès la capture : pas de photo de plusieurs Mo envoyée au serveur
     const [w, h] = dimensionsReduites(video.videoWidth, video.videoHeight);
@@ -557,6 +581,7 @@ const closeCameraModal = () => {
         mediaStream.value = null;
     }
     showCameraModal.value = false;
+    cameraReady.value = false;
     currentCameraField.value = null;
 };
 
@@ -1193,7 +1218,7 @@ const submit = () => {
 
             <!-- Lecteur Vidéo du flux Caméra -->
             <div class="relative w-full max-w-xl flex-1 bg-black rounded-2xl overflow-hidden flex items-center justify-center border border-gray-800">
-                <video ref="videoRef" autoplay playsinline class="w-full h-full object-cover"></video>
+                <video ref="videoRef" autoplay muted playsinline class="w-full h-full object-cover"></video>
             </div>
 
             <!-- Commandes de Déclenchement -->
@@ -1208,7 +1233,8 @@ const submit = () => {
                 <button 
                     type="button" 
                     @click="capturePhotoFromLive" 
-                    class="w-16 h-16 bg-white border-4 border-[#E11D48] rounded-full flex items-center justify-center text-[#E11D48] hover:scale-105 active:scale-95 transition shadow-2xl"
+                    :disabled="!cameraReady"
+                    class="w-16 h-16 bg-white border-4 border-[#E11D48] rounded-full flex items-center justify-center text-[#E11D48] hover:scale-105 active:scale-95 transition shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed"
                     title="Déclencher la photo"
                 >
                     <div class="w-12 h-12 bg-[#E11D48] rounded-full"></div>
