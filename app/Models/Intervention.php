@@ -17,6 +17,8 @@ class Intervention extends Model
 
     protected $casts = [
         'date_reception' => 'datetime',
+        'date_validation_client' => 'datetime',
+        'validation_client' => 'boolean',
         'photos_supplementaires' => 'array',
     ];
 

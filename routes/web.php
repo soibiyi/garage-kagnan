@@ -200,6 +200,8 @@ Route::middleware(['auth', 'verified'])->prefix('magasinier')->name('magasinier.
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/reception/create', [ReceptionController::class, 'create'])->name('reception.create');
     Route::post('/reception', [ReceptionController::class, 'store'])->name('reception.store');
+    Route::get('/reception/{intervention}/diagnostic/pdf', [ReceptionController::class, 'diagnosticPdf'])
+        ->name('reception.diagnostic.pdf');
 });
 
 Route::middleware(['auth'])->prefix('parc')->name('parc.')->group(function () {

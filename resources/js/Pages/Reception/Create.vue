@@ -11,7 +11,7 @@ const props = defineProps({
 });
 
 const currentStep = ref(1);
-const totalSteps = 4;
+const totalSteps = 5;
 
 // Recherche dynamique client
 const searchQuery = ref('');
@@ -184,6 +184,8 @@ const form = useForm({
     niveau_carburant: '1/2',
     intervalle_niveau_carburant: '',
     remarques_eventuelles: '',
+    ressenti_client: '',
+    validation_client: false,
 
     photo_avant: null,
     photo_arriere: null,
@@ -249,9 +251,10 @@ const FIELD_LABELS = {
     personne_a_contacter: 'Personne à contacter',
     niveau_carburant: 'Niveau de carburant',
     intervalle_niveau_carburant: 'Précision niveau / jauge',
+    ressenti_client: 'Ressenti du client',
 };
 
-// Étape (1 à 4) à laquelle appartient chaque champ, pour afficher l'erreur au bon endroit
+// Étape (1 à 5) à laquelle appartient chaque champ, pour afficher l'erreur au bon endroit
 const STEP_DE_CHAMP = {
     client_id: 1, nom: 1, prenom: 1, telephone: 1, email: 1, adresse: 1, type_client: 1,
     immatriculation: 2, marque: 2, modele: 2, vin: 2, expiration_assurance: 2, expiration_sicta: 2,
@@ -259,6 +262,7 @@ const STEP_DE_CHAMP = {
     niveau_carburant: 3, intervalle_niveau_carburant: 3, circuit: 3,
     photo_avant: 4, photo_arriere: 4, photo_gauche: 4, photo_droite: 4,
     remarques_eventuelles: 4,
+    ressenti_client: 5, validation_client: 5,
 };
 
 const stepOfField = (field) => {
@@ -308,12 +312,19 @@ const stepErrors = (step) => {
         });
     }
 
+    if (step === 5) {
+        exiger('ressenti_client');
+        if (!form.validation_client) {
+            e.validation_client = 'La confirmation du ressenti client est obligatoire.';
+        }
+    }
+
     return e;
 };
 
 // Les erreurs d'une étape ne s'affichent qu'une fois qu'on a essayé de la valider,
 // puis disparaissent d'elles-mêmes dès que le champ est corrigé.
-const attempted = ref({ 1: false, 2: false, 3: false, 4: false });
+const attempted = ref({ 1: false, 2: false, 3: false, 4: false, 5: false });
 
 const clientErrors = computed(() => {
     const all = {};
@@ -633,6 +644,7 @@ const submit = () => {
                         <span :class="{'text-[#E11D48] font-black': currentStep >= 2}">2. Véhicule</span>
                         <span :class="{'text-[#E11D48] font-black': currentStep >= 3}">3. OT & Équipements</span>
                         <span :class="{'text-[#E11D48] font-black': currentStep >= 4}">4. Photos & État</span>
+                        <span :class="{'text-[#E11D48] font-black': currentStep >= 5}">5. Ressenti client</span>
                     </div>
                     <div class="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
                         <div class="bg-[#E11D48] h-full transition-all duration-300" :style="{ width: (currentStep / totalSteps) * 100 + '%' }"></div>
@@ -1089,6 +1101,44 @@ const submit = () => {
                         <div class="pt-4 border-t border-gray-100">
                             <label class="block text-xs font-black text-[#0B0F19] uppercase tracking-wider mb-2">Remarques éventuelles / Observations</label>
                             <textarea v-model="form.remarques_eventuelles" rows="3" class="w-full rounded-2xl border-gray-200 bg-[#F8FAFC] text-sm p-4 shadow-xs focus:border-[#E11D48] focus:ring-[#E11D48]" placeholder="État de la carrosserie, rayures constatées, objets de valeur à bord..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- ========================================== -->
+                    <!-- ÉTAPE 5 : RESSENTI ET VALIDATION CLIENT -->
+                    <!-- ========================================== -->
+                    <div v-if="currentStep === 5" class="bg-white p-8 sm:p-10 rounded-3xl shadow-xl shadow-gray-100 border border-gray-100 space-y-8">
+                        <div class="flex items-center gap-4 border-b border-gray-100 pb-6">
+                            <div class="w-12 h-12 rounded-2xl bg-[#E11D48]/10 text-[#E11D48] flex items-center justify-center font-black text-base border border-[#E11D48]/30">5</div>
+                            <div>
+                                <h3 class="text-xl font-black text-[#0B0F19]">Ressenti du client</h3>
+                                <p class="text-xs text-[#8A8D8F] font-medium mt-0.5">Demandez au client ce qui l'amène au garage, puis faites-lui confirmer ses dires.</p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="ressenti_client" class="block text-xs font-black text-[#0B0F19] uppercase tracking-wider mb-2">Pourquoi le client vient-il au garage ? *</label>
+                            <textarea
+                                id="ressenti_client"
+                                v-model="form.ressenti_client"
+                                rows="6"
+                                maxlength="5000"
+                                class="w-full rounded-2xl border-gray-200 bg-[#F8FAFC] text-sm p-4 shadow-xs focus:border-[#E11D48] focus:ring-[#E11D48]"
+                                placeholder="Décrire le problème, les symptômes, quand ils apparaissent et ce que le client souhaite faire vérifier..."
+                            ></textarea>
+                            <p v-if="err('ressenti_client')" class="mt-1 text-xs font-bold text-[#E11D48]">{{ err('ressenti_client') }}</p>
+                        </div>
+
+                        <label class="flex items-start gap-3 p-4 rounded-2xl border border-gray-200 bg-[#F8FAFC] cursor-pointer">
+                            <input type="checkbox" v-model="form.validation_client" class="mt-0.5 rounded border-gray-300 text-[#E11D48] focus:ring-[#E11D48]" />
+                            <span class="text-sm font-medium text-[#0B0F19]">
+                                Le client confirme que le ressenti ci-dessus est exact et autorise la réalisation du diagnostic technique.
+                            </span>
+                        </label>
+                        <p v-if="err('validation_client')" class="text-xs font-bold text-[#E11D48]">{{ err('validation_client') }}</p>
+
+                        <div class="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-xs text-blue-900">
+                            Après validation, une fiche PDF sera générée avec les informations réelles du client, du véhicule et une zone de signature.
                         </div>
                     </div>
 

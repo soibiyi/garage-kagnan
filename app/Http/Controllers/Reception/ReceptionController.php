@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Vehicule;
 use App\Models\Intervention;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Carbon\Carbon;
@@ -69,6 +70,8 @@ class ReceptionController extends Controller
             'max.file' => 'La photo « :attribute » est trop lourde (5 Mo maximum).',
             'max.string' => 'Le champ « :attribute » ne doit pas dépasser :max caractères.',
             'max.array' => 'Vous ne pouvez pas ajouter plus de :max photos supplémentaires (10 photos au maximum au total).',
+            'accepted' => 'Vous devez confirmer le ressenti client.',
+            'not_regex' => 'Le champ « :attribute » doit contenir une description.',
         ];
     }
 
@@ -94,6 +97,8 @@ class ReceptionController extends Controller
             'personne_a_contacter' => 'Personne à contacter',
             'niveau_carburant' => 'Niveau de carburant',
             'intervalle_niveau_carburant' => 'Précision niveau / jauge',
+            'ressenti_client' => 'Ressenti du client',
+            'validation_client' => 'Confirmation du client',
             'photo_avant' => 'Face Avant',
             'photo_arriere' => 'Face Arrière',
             'photo_gauche' => 'Côté Gauche',
@@ -189,6 +194,8 @@ class ReceptionController extends Controller
             'niveau_carburant' => 'nullable|string|max:50',
             'intervalle_niveau_carburant' => 'nullable|string|max:191',
             'remarques_eventuelles' => 'nullable|string',
+            'ressenti_client' => 'required|string|max:5000|not_regex:/^\s*$/',
+            'validation_client' => 'accepted',
 
             // 4 photos obligatoires (5 Mo max chacune)
             'photo_avant' => 'required|image|max:5120',
@@ -322,7 +329,7 @@ class ReceptionController extends Controller
         $numeroOt = $this->prochainNumeroOt($siege);
 
         // Création de l'intervention avec TOUTES les informations
-        Intervention::create([
+        $intervention = Intervention::create([
             'vehicule_id' => $vehicule->id,
             'siege' => $siege,
             'receptionniste_id' => auth()->id(),
@@ -350,6 +357,9 @@ class ReceptionController extends Controller
             'niveau_carburant' => $validated['niveau_carburant'] ?? null,
             'intervalle_niveau_carburant' => $validated['intervalle_niveau_carburant'] ?? null,
             'remarques_eventuelles' => $validated['remarques_eventuelles'] ?? null,
+            'ressenti_client' => $validated['ressenti_client'],
+            'validation_client' => true,
+            'date_validation_client' => now(),
             'statut' => 'reception',
 
             'photo_avant' => $photoPaths['photo_avant'],
@@ -359,6 +369,24 @@ class ReceptionController extends Controller
             'photos_supplementaires' => $photosSupplementaires ?: null,
         ]);
 
-        return redirect()->route('dashboard')->with('success', "Fiche de réception enregistrée. N° OT : {$numeroOt}");
+        return redirect()->route('reception.diagnostic.pdf', $intervention)
+            ->with('success', "Fiche de réception enregistrée. N° OT : {$numeroOt}");
+    }
+
+    public function diagnosticPdf(Intervention $intervention)
+    {
+        abort_unless($intervention->estVisiblePar(auth()->user()), 403);
+        abort_unless($intervention->validation_client && filled($intervention->ressenti_client), 404);
+
+        $intervention->load(['vehicule.client', 'receptionniste']);
+
+        $pdf = Pdf::loadView('pdf.fiche-diagnostic', [
+            'intervention' => $intervention,
+            'sieges' => config('sieges'),
+        ])->setPaper('a4', 'portrait');
+
+        $nomFichier = str_replace('/', '-', $intervention->numero_ot);
+
+        return $pdf->download('fiche-diagnostic-' . $nomFichier . '.pdf');
     }
 }

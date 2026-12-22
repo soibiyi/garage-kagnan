@@ -55,7 +55,7 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
                 ->where('clients.0.vehicules.0.interventions.0.siege', 'SGK')
             );
 
-        $this->actingAs($receptionniste)
+        $response = $this->actingAs($receptionniste)
             ->post(route('reception.store'), [
                 'client_id' => $client->id,
                 'siege' => 'SGK',
@@ -65,12 +65,16 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
                 'modele' => 'Hilux',
                 'kilometrage' => 12000,
                 'date_reception' => '2026-11-09',
+                'ressenti_client' => 'Le véhicule tire à gauche au freinage.',
+                'validation_client' => true,
                 'photo_avant' => UploadedFile::fake()->image('avant.jpg'),
                 'photo_arriere' => UploadedFile::fake()->image('arriere.jpg'),
                 'photo_gauche' => UploadedFile::fake()->image('gauche.jpg'),
                 'photo_droite' => UploadedFile::fake()->image('droite.jpg'),
-            ])
-            ->assertRedirect(route('dashboard'));
+            ]);
+
+        $intervention = Intervention::where('vehicule_id', $vehicule->id)->latest('id')->firstOrFail();
+        $response->assertRedirect(route('reception.diagnostic.pdf', $intervention));
 
         $this->assertSame(1, Vehicule::where('client_id', $client->id)->count());
         $this->assertSame(2, Intervention::where('vehicule_id', $vehicule->id)->count());
@@ -79,7 +83,14 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
             'siege' => 'SGK',
             'circuit' => 'normal',
             'statut' => 'reception',
+            'ressenti_client' => 'Le véhicule tire à gauche au freinage.',
+            'validation_client' => true,
         ]);
+
+        $this->actingAs($receptionniste)
+            ->get(route('reception.diagnostic.pdf', $intervention))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
     }
 
     public function test_receptionniste_does_not_receive_a_client_or_vehicle_from_another_siege(): void
@@ -187,7 +198,7 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
                 ->where('clients.0.vehicules.0.immatriculation', 'PORTAL-CLIENT-001')
             );
 
-        $this->actingAs($receptionniste)
+        $response = $this->actingAs($receptionniste)
             ->post(route('reception.store'), [
                 'client_id' => $client->id,
                 'siege' => 'SGK',
@@ -200,12 +211,16 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
                 'expiration_sicta' => '2027-09-30',
                 'kilometrage' => 15000,
                 'date_reception' => '2026-11-09',
+                'ressenti_client' => 'Le moteur perd de la puissance en côte.',
+                'validation_client' => true,
                 'photo_avant' => UploadedFile::fake()->image('avant.jpg'),
                 'photo_arriere' => UploadedFile::fake()->image('arriere.jpg'),
                 'photo_gauche' => UploadedFile::fake()->image('gauche.jpg'),
                 'photo_droite' => UploadedFile::fake()->image('droite.jpg'),
-            ])
-            ->assertRedirect(route('dashboard'));
+            ]);
+
+        $intervention = Intervention::where('vehicule_id', $vehicule->id)->latest('id')->firstOrFail();
+        $response->assertRedirect(route('reception.diagnostic.pdf', $intervention));
 
         $this->assertSame(1, Vehicule::where('client_id', $client->id)->count());
         $this->assertDatabaseHas('interventions', [
@@ -213,6 +228,8 @@ class ReceptionExistingDevisDirectClientTest extends TestCase
             'siege' => 'SGK',
             'circuit' => 'normal',
             'statut' => 'reception',
+            'ressenti_client' => 'Le moteur perd de la puissance en côte.',
+            'validation_client' => true,
         ]);
     }
 }
