@@ -1,7 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import VehiculeEntete from '@/Components/VehiculeEntete.vue';
-import PdfViewerModal from '@/Components/PdfViewerModal.vue';
 import { Head } from '@inertiajs/vue3';
 import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { FAMILLES, FAMILLE_PAR_DEFAUT } from '@/constants/familles.js';
@@ -9,12 +8,6 @@ import { FAMILLES, FAMILLE_PAR_DEFAUT } from '@/constants/familles.js';
 const props = defineProps({
     vehicule: Object,
 });
-
-const fichePdfUrl = ref(null);
-
-const ouvrirFichePdf = (interventionId) => {
-    fichePdfUrl.value = route('reception.diagnostic.pdf', interventionId);
-};
 
 /* ------------------------------------------------------------------ */
 /* Utilitaires de formatage                                            */
@@ -653,15 +646,6 @@ const imprimerFiche = () => window.print();
 
                             <div class="flex shrink-0 items-center gap-2">
                                 <button
-                                    v-if="modal.intervention.ressenti_client"
-                                    type="button"
-                                    @click="ouvrirFichePdf(modal.intervention.id)"
-                                    class="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3.5 text-xs font-bold text-[#E11D48] shadow-sm transition hover:bg-red-50 active:scale-95"
-                                >
-                                    <i class="fa-solid fa-file-pdf text-[11px]"></i>
-                                    <span class="hidden sm:inline">Fiche diagnostic</span>
-                                </button>
-                                <button
                                     v-if="modal.intervention.devis"
                                     type="button"
                                     @click="imprimerFiche"
@@ -948,12 +932,6 @@ const imprimerFiche = () => window.print();
             </Transition>
         </Teleport>
 
-        <PdfViewerModal
-            :show="!!fichePdfUrl"
-            :url="fichePdfUrl"
-            title="Fiche diagnostic"
-            @close="fichePdfUrl = null"
-        />
     </AuthenticatedLayout>
 </template>
 

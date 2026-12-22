@@ -1,5 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import PdfViewerModal from '@/Components/PdfViewerModal.vue';
 import { Head, usePage, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 
@@ -13,6 +14,12 @@ const props = defineProps({
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
+const fichePdfUrl = ref(null);
+const estReceptionniste = computed(() => user.value?.role === 'receptionniste');
+
+const ouvrirFichePdf = (interventionId) => {
+    fichePdfUrl.value = route('reception.diagnostic.pdf', interventionId);
+};
 
 /* ------------------------------------------------------------------ */
 /* Libellés + styles des statuts (le texte porte toujours l'information, la couleur la renforce) */
@@ -453,6 +460,16 @@ const logout = () => {
                                             <span>Consulter</span>
                                             <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
                                         </Link>
+                                        <button
+                                            v-if="estReceptionniste && item.ressenti_client"
+                                            type="button"
+                                            @click="ouvrirFichePdf(item.id)"
+                                            class="k-btn k-btn--ghost"
+                                            title="Afficher la fiche diagnostic"
+                                        >
+                                            <i class="fa-solid fa-file-pdf text-xs" aria-hidden="true"></i>
+                                            <span>Fiche PDF</span>
+                                        </button>
                                         <button type="button" @click="demanderSuppression(item)" class="k-btn k-btn--ghost k-btn--danger" aria-label="Supprimer ce dossier">
                                             <i class="fa-solid fa-trash text-xs" aria-hidden="true"></i>
                                         </button>
@@ -499,6 +516,16 @@ const logout = () => {
                                                         <span>Consulter</span>
                                                         <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
                                                     </Link>
+                                                    <button
+                                                        v-if="estReceptionniste && item.ressenti_client"
+                                                        type="button"
+                                                        @click="ouvrirFichePdf(item.id)"
+                                                        class="k-btn k-btn--text"
+                                                        title="Afficher la fiche diagnostic"
+                                                    >
+                                                        <i class="fa-solid fa-file-pdf text-xs" aria-hidden="true"></i>
+                                                        <span>Fiche PDF</span>
+                                                    </button>
                                                     <button type="button" @click="demanderSuppression(item)" class="k-btn k-btn--text k-btn--danger" aria-label="Supprimer ce dossier" title="Supprimer ce dossier">
                                                         <i class="fa-solid fa-trash text-xs" aria-hidden="true"></i>
                                                     </button>
@@ -627,6 +654,13 @@ const logout = () => {
             </div>
         </Transition>
     </AuthenticatedLayout>
+
+    <PdfViewerModal
+        :show="!!fichePdfUrl"
+        :url="fichePdfUrl"
+        title="Fiche diagnostic"
+        @close="fichePdfUrl = null"
+    />
 </template>
 
 <!-- Tokens : palette Garage Kagnan (4 couleurs + 2 nuances sémantiques), rayons, ombres, courbe -->
