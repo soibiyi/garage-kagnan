@@ -12,23 +12,32 @@
     <meta charset="utf-8">
     <title>Fiche de diagnostic - {{ $intervention->numero_ot }}</title>
     <style>
-        body { font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #111827; margin: 24px; }
-        h1 { font-size: 18px; margin: 0 0 4px; }
-        h2 { font-size: 11px; margin: 14px 0 5px; padding-bottom: 3px; border-bottom: 2px solid #111827; text-transform: uppercase; }
-        .sous-titre { color: #6b7280; margin-bottom: 14px; }
+        body { font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #0B0F19; margin: 24px; }
+        h1 { font-size: 18px; margin: 0 0 4px; color: #0B0F19; }
+        h2 { font-size: 11px; margin: 14px 0 5px; padding-bottom: 3px; border-bottom: 2px solid #E11D48; text-transform: uppercase; color: #0B0F19; }
+        .sous-titre { color: #8A8D8F; margin-bottom: 14px; }
         table { width: 100%; border-collapse: collapse; }
-        th, td { border: 1px solid #111827; padding: 6px; vertical-align: top; text-align: left; }
-        th { background: #e5e7eb; font-size: 9px; text-transform: uppercase; }
-        .label { width: 26%; background: #f3f4f6; font-weight: bold; }
-        .ressenti { min-height: 74px; padding: 8px; border: 1px solid #111827; white-space: pre-wrap; }
+        th, td { border: 1px solid #0B0F19; padding: 6px; vertical-align: top; text-align: left; }
+        th { background: #E11D48; color: #fff; font-size: 9px; text-transform: uppercase; }
+        .label { width: 26%; background: #F8FAFC; color: #0B0F19; font-weight: bold; }
+        .ressenti { min-height: 74px; padding: 8px; border: 1px solid #0B0F19; background: #F8FAFC; white-space: pre-wrap; }
         .diag td { height: 26px; }
         .signature { height: 72px; vertical-align: bottom; }
-        .small { font-size: 8px; color: #4b5563; }
+        .small { font-size: 8px; color: #8A8D8F; }
+        .header-table td { border: 0; padding: 0; }
+        .logo { width: 135px; height: auto; }
     </style>
 </head>
 <body>
-    <h1>Garage Kagnan — Fiche de diagnostic</h1>
-    <div class="sous-titre">Ordre de travail {{ $intervention->numero_ot }} · Généré le {{ now()->format('d/m/Y à H:i') }}</div>
+    <table class="header-table">
+        <tr>
+            <td style="width: 150px;"><img src="{{ $logo }}" alt="Garage Kagnan" class="logo"></td>
+            <td style="vertical-align: middle;">
+                <h1>Garage Kagnan — Fiche de diagnostic</h1>
+                <div class="sous-titre">Ordre de travail {{ $intervention->numero_ot }} · Généré le {{ now()->format('d/m/Y à H:i') }}</div>
+            </td>
+        </tr>
+    </table>
 
     <h2>Informations client</h2>
     <table>

@@ -382,6 +382,7 @@ class ReceptionController extends Controller
         $pdf = Pdf::loadView('pdf.fiche-diagnostic', [
             'intervention' => $intervention,
             'sieges' => config('sieges'),
+            'logo' => 'data:image/png;base64,' . base64_encode(file_get_contents(public_path('images/logo-kagnan.png'))),
         ])->setPaper('a4', 'portrait');
 
         $nomFichier = str_replace('/', '-', $intervention->numero_ot);

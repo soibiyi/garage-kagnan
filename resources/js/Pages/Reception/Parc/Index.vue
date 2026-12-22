@@ -1,5 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import PdfViewerModal from '@/Components/PdfViewerModal.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 
@@ -11,6 +12,7 @@ const props = defineProps({
 
 // État pour la recherche
 const search = ref('');
+const fichePdfUrl = ref(null);
 
 // État pour la modale "Suivant"
 const showModal = ref(false);
@@ -21,6 +23,10 @@ const form = useForm({
     mecanicien_id: '',
     rapport_mecanicien: '',
 });
+
+const ouvrirFichePdf = (interventionId) => {
+    fichePdfUrl.value = route('reception.diagnostic.pdf', interventionId);
+};
 
 // Ouvrir la modale pour une intervention donnée
 const openNextModal = (item) => {
@@ -226,17 +232,16 @@ const filteredInterventions = computed(() => {
                                                     <span>Infos</span>
                                                 </Link>
 
-                                                <a
+                                                <button
                                                     v-if="item.validation_client"
-                                                    :href="route('reception.diagnostic.pdf', item.id)"
-                                                    target="_blank"
-                                                    rel="noopener"
+                                                    type="button"
+                                                    @click="ouvrirFichePdf(item.id)"
                                                     class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-red-200 hover:bg-red-50 text-[#E11D48] text-xs font-bold rounded-xl transition shadow-xs"
                                                     title="Afficher la fiche diagnostic générée"
                                                 >
                                                     <i class="fa-solid fa-file-pdf text-[10px]"></i>
                                                     <span>Fiche PDF</span>
-                                                </a>
+                                                </button>
 
                                                 <button 
                                                     type="button"
@@ -327,4 +332,11 @@ const filteredInterventions = computed(() => {
         </div>
 
     </AuthenticatedLayout>
+
+    <PdfViewerModal
+        :show="!!fichePdfUrl"
+        :url="fichePdfUrl"
+        title="Fiche diagnostic"
+        @close="fichePdfUrl = null"
+    />
 </template>
