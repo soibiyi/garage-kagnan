@@ -13,6 +13,7 @@ import {
     faUsers,
     faPeopleGroup,
     faFileLines,
+    faFilePen,
     faWrench,
     faUserShield,
     faUserGear,
@@ -49,7 +50,7 @@ const props = defineProps({
     stats: Object,
     siegeFiltre: { type: String, default: null },
     integre: { type: Boolean, default: false },
-    // Cartes « À traiter » : clients non attribués + demandes de suppression (compteurs)
+    // Cartes « À traiter » : clients non attribués + demandes de suppression et modifications
     aTraiter: { type: Object, default: null },
 });
 
@@ -435,18 +436,18 @@ const logout = () => {
           </div>
         </Link>
 
-        <!-- Demandes de suppression -->
+        <!-- Demandes de suppression et modifications -->
         <Link
           :href="route('admin.demandes-suppression.index')"
           class="glass glass-lg lift group flex flex-col justify-between p-4 sm:p-6"
-          :aria-label="`${suppressions.total} demandes de suppression`"
+          :aria-label="`${suppressions.total} demandes de suppression et modifications`"
         >
           <div class="flex items-center justify-between">
             <span
               class="tile-base tile-hover flex h-10 w-10 items-center justify-center rounded-xl"
               :class="suppressions.total ? 'tile-red' : 'tile-ink'"
             >
-              <font-awesome-icon :icon="faTrashCan" />
+              <font-awesome-icon :icon="faFilePen" />
             </span>
             <font-awesome-icon :icon="faArrowRight" class="text-xs text-gray-400 transition duration-300 group-hover:translate-x-1 group-hover:text-[#C8102E]" />
           </div>
@@ -454,7 +455,7 @@ const logout = () => {
             <p class="text-3xl font-black tabular-nums tracking-tight sm:text-4xl" :class="suppressions.total ? 'text-[#C8102E]' : 'text-[#1A1A1A]'">
               {{ suppressions.total }}
             </p>
-            <p class="mt-1 text-sm font-medium text-[#6B6E70]">Demandes de suppression</p>
+            <p class="mt-1 text-sm font-medium text-[#6B6E70]">Demandes de suppression et modifications</p>
           </div>
         </Link>
       </section>

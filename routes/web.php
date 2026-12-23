@@ -83,7 +83,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::post('/clients/gestion/supprimer-selection', [\App\Http\Controllers\Admin\ClientManagementController::class, 'destroySelection'])->name('clients.gestion.destroy-selection');
     Route::delete('/clients/gestion/{client}', [\App\Http\Controllers\Admin\ClientManagementController::class, 'destroy'])->name('clients.gestion.destroy');
 
-    // Demandes de suppression des collaborateurs (dossiers, devis directs) à valider
+    // Demandes de suppression et de modification des collaborateurs à traiter
     Route::get('/demandes-suppression', [\App\Http\Controllers\Admin\DemandeSuppressionController::class, 'index'])->name('demandes-suppression.index');
     Route::post('/demandes-suppression/approuver-selection', [\App\Http\Controllers\Admin\DemandeSuppressionController::class, 'approuverSelection'])->name('demandes-suppression.approuver-selection');
     Route::post('/demandes-suppression/refuser-selection', [\App\Http\Controllers\Admin\DemandeSuppressionController::class, 'refuserSelection'])->name('demandes-suppression.refuser-selection');
@@ -255,6 +255,7 @@ Route::middleware(['auth'])->prefix('administration')->name('administration.')->
     Route::post('/dossiers/{dossier}/devis', [DossierController::class, 'storeDevis'])->name('devis.store');
     Route::get('/dossiers/{dossier}/devis-complementaire', [DossierController::class, 'createDevisComplementaire'])->name('devis.complementaire.create');
     Route::post('/dossiers/{dossier}/devis-complementaire', [DossierController::class, 'storeDevisComplementaire'])->name('devis.complementaire.store');
+    Route::post('/dossiers/{dossier}/devis-complementaire/demande-modification', [DossierController::class, 'demanderModificationDevisComplementaire'])->name('devis.complementaire.demande-modification');
     Route::get('/dossiers/{dossier}/devis/modifier', [DossierController::class, 'editDevis'])->name('devis.edit');
     Route::put('/dossiers/{dossier}/devis', [DossierController::class, 'updateDevis'])->name('devis.update');
     // Suppression totale d'un devis (validé ou non) : administrateur uniquement

@@ -19,6 +19,7 @@ const estAdmin = computed(() => page.props.auth?.user?.role === 'admin');
 const props = defineProps({
     dossier: Object,
     devisId: { type: Number, default: null },
+    demandeModificationEnAttente: { type: Boolean, default: false },
     dateFacture: { type: String, default: null },
     // Modification d'un devis déjà accepté (aucun paiement) : lignes modifiables + cases à cocher
     modeEdition: { type: Boolean, default: false },
@@ -76,6 +77,28 @@ const form = useForm({
         ? props.dossier.devis.lignes.filter(l => l.is_accepted).map(l => l.id)
         : []
 });
+const demandeModificationForm = useForm({ motif: '' });
+const demandeModificationOuverte = ref(false);
+
+const devisComplementVerrouille = computed(() =>
+    !estAdmin.value &&
+    props.dossier?.devis?.is_complementaire &&
+    props.dossier?.devis?.statut === 'accepte' &&
+    !!props.dossier?.devis?.a_paiement
+);
+
+function envoyerDemandeModification() {
+    demandeModificationForm.transform((data) => ({
+        ...data,
+        devis_id: props.dossier.devis.id,
+    })).post(route('administration.devis.complementaire.demande-modification', props.dossier.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            demandeModificationOuverte.value = false;
+            demandeModificationForm.reset();
+        },
+    });
+}
 
 // Organiser et grouper les lignes par famille selon l'ordre prédéfini dans familles.js
 const lignesGroupesParFamille = computed(() => {
@@ -333,8 +356,12 @@ const lienModification = (devis) => devis?.is_complementaire
     ? `${route('administration.devis.edit', props.dossier.id)}?devis_id=${devis.id}`
     : route('administration.devis.edit', props.dossier.id);
 
-// Un devis complémentaire en attente reste modifiable par tous ; une fois validé, l'admin garde la main
-const peutModifier = (devis) => !!devis && (estAdmin.value || devis.statut === 'en_attente');
+// Un devis complémentaire accepté reste modifiable tant qu'il n'a pas reçu de paiement.
+const peutModifier = (devis) => !!devis && (
+    estAdmin.value ||
+    devis.statut === 'en_attente' ||
+    (devis.statut === 'accepte' && !devis.a_paiement)
+);
 
 // Un seul devis complémentaire par dossier
 const aDejaUnComplement = computed(() =>
@@ -492,6 +519,62 @@ const retour = () => {
                             </span>
                         </div>
                     </div>
+
+                    <section v-if="devisComplementVerrouille" class="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 print:hidden">
+                        <p v-if="demandeModificationEnAttente" class="text-sm font-semibold text-rose-900">
+                            Une demande de modification de ce devis est déjà en attente auprès de l’administrateur.
+                        </p>
+                        <template v-else>
+                            <button
+                                v-if="!demandeModificationOuverte"
+                                type="button"
+                                class="inline-flex items-center gap-2 rounded-lg bg-[#E11D48] px-4 py-2 text-xs font-bold text-white hover:bg-rose-700"
+                                @click="demandeModificationOuverte = true"
+                            >
+                                <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                                Demande de modification
+                            </button>
+                            <form v-else class="space-y-3" @submit.prevent="envoyerDemandeModification">
+                                <label for="motif-demande-modification" class="block text-sm font-bold text-rose-950">
+                                    Justification de la demande
+                                </label>
+                                <p class="text-xs text-rose-800">
+                                    L’administrateur examinera la demande et réalisera lui-même la modification. Votre justification restera dans l’historique.
+                                </p>
+                                <textarea
+                                    id="motif-demande-modification"
+                                    v-model="demandeModificationForm.motif"
+                                    rows="3"
+                                    maxlength="2000"
+                                    minlength="5"
+                                    required
+                                    class="w-full rounded-lg border border-rose-200 bg-white p-3 text-sm focus:border-rose-500 focus:ring-rose-500"
+                                    placeholder="Expliquez pourquoi ce devis complémentaire doit être modifié."
+                                ></textarea>
+                                <p v-if="demandeModificationForm.errors.motif" class="text-xs font-semibold text-red-700">
+                                    {{ demandeModificationForm.errors.motif }}
+                                </p>
+                                <div class="flex flex-wrap justify-end gap-2">
+                                    <button
+                                        type="button"
+                                        class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-gray-700"
+                                        :disabled="demandeModificationForm.processing"
+                                        @click="demandeModificationOuverte = false"
+                                    >
+                                        Annuler
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        class="rounded-lg bg-[#E11D48] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                                        :disabled="demandeModificationForm.processing"
+                                    >
+                                        <i v-if="demandeModificationForm.processing" class="fa-solid fa-spinner fa-spin mr-1" aria-hidden="true"></i>
+                                        Envoyer à l’administrateur
+                                    </button>
+                                </div>
+                            </form>
+                        </template>
+                    </section>
 
                     <!-- MODE 1 : DEVIS EN ATTENTE (Saisie du choix client) -->
                     <form v-if="dossier.devis.statut === 'en_attente' || modeEdition" @submit.prevent="submitValidation">

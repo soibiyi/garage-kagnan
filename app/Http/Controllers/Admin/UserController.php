@@ -167,14 +167,15 @@ class UserController extends Controller
 
     /**
      * Cartes « À traiter » du tableau de bord : clients sans chargé client
-     * et demandes de suppression en attente de décision.
+     * et demandes de suppression ou de modification en attente de décision.
      */
     private function elementsATraiter(): array
     {
         $orphelins = Client::query()
             ->whereDoesntHave('interactions', fn ($i) => $i->whereHas('user', fn ($u) => $u->where('role', 'charge_client')));
 
-        $demandes = DemandeSuppression::enAttente();
+        $demandes = DemandeSuppression::enAttente()
+            ->with(['demandeur:id,name,role', 'devisComplementaire:id,intervention_id']);
 
         return [
             'orphelins' => [
@@ -184,7 +185,7 @@ class UserController extends Controller
             'charges' => User::where('role', 'charge_client')->orderBy('name')->get(['id', 'name', 'siege']),
             'suppressions' => [
                 'total' => (clone $demandes)->count(),
-                'liste' => $demandes->with('demandeur:id,name,role')->oldest('id')->limit(5)->get()
+                'liste' => $demandes->oldest('id')->limit(5)->get()
                     ->map(fn (DemandeSuppression $d) => DemandeSuppressionController::presenter($d)),
             ],
         ];

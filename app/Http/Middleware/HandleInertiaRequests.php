@@ -51,7 +51,7 @@ class HandleInertiaRequests extends Middleware
                 'error'   => fn () => $request->session()->get('error'),
                 'missionSummary' => fn () => $request->session()->get('missionSummary'),
             ],
-            // Administrateurs : nombre de demandes de suppression à valider (pastille du menu)
+            // Administrateurs : nombre de demandes de suppression et modification à traiter (pastille du menu)
             'demandesSuppression' => fn () => $request->user()?->role === 'admin'
                 ? \App\Models\DemandeSuppression::enAttente()->count()
                 : null,

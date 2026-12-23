@@ -10,6 +10,7 @@ use App\Models\Facture;
 use App\Models\Paiement;
 use App\Models\Client;
 use App\Models\Vehicule;
+use App\Models\DemandeSuppression;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
@@ -20,6 +21,7 @@ use App\Models\Stock;
 use App\Support\PetiteFourniture;
 use App\Support\ExportExcel;
 use App\Support\TotauxFacture;
+use App\Support\Audit;
 
 class DossierController extends Controller
 {
@@ -97,6 +99,14 @@ class DossierController extends Controller
                 ?? ($dossier->devis?->id === (int) $request->input('devis_id') ? $dossier->devis : null)
             : $dossier->devis;
         abort_unless($devis, 404);
+        $dossier->devisComplements->each(fn (Devis $devisComplement) => $devisComplement->setAttribute(
+            'a_paiement',
+            $this->aDejaUnPaiement($dossier, $devisComplement)
+        ));
+        $demandeModificationEnAttente = $devis->is_complementaire && DemandeSuppression::enAttente()
+            ->where('type', DemandeSuppression::TYPE_MODIFICATION)
+            ->where('devis_id', $devis->id)
+            ->exists();
         $facture = Facture::where('intervention_id', $dossier->id)->first();
         $dossier->setRelation('devis', $devis);
         $dossier->setAttribute(
@@ -112,9 +122,63 @@ class DossierController extends Controller
         return Inertia::render('Administration/FacturationShow', [
             'dossier' => $dossier,
             'devisId' => $devis->id,
+            'demandeModificationEnAttente' => $demandeModificationEnAttente,
             'dateFacture' => $facture?->date_facture?->toDateString()
                 ?? $devis->created_at?->toDateString(),
         ]);
+    }
+
+    public function demanderModificationDevisComplementaire(Request $request, Intervention $dossier)
+    {
+        $this->autoriser($dossier);
+
+        abort_if($this->estAdmin(), 403);
+
+        if (is_string($request->input('motif'))) {
+            $request->merge(['motif' => trim($request->input('motif'))]);
+        }
+
+        $data = $request->validate([
+            'devis_id' => ['required', 'integer'],
+            'motif' => ['required', 'string', 'min:5', 'max:2000'],
+        ]);
+
+        $devis = Devis::query()
+            ->where('intervention_id', $dossier->id)
+            ->where('is_complementaire', true)
+            ->whereKey($data['devis_id'])
+            ->firstOrFail();
+
+        abort_unless(
+            $devis->statut === 'accepte' && $this->aDejaUnPaiement($dossier, $devis),
+            403,
+            'Une demande de modification est nécessaire uniquement pour un devis complémentaire déjà payé.'
+        );
+
+        $demandeExistante = DemandeSuppression::enAttente()
+            ->where('type', DemandeSuppression::TYPE_MODIFICATION)
+            ->where('devis_id', $devis->id)
+            ->exists();
+
+        if ($demandeExistante) {
+            return back()->with('success', 'Une demande de modification est déjà en attente pour ce devis complémentaire.');
+        }
+
+        DemandeSuppression::create([
+            'type' => DemandeSuppression::TYPE_MODIFICATION,
+            'cible_id' => $dossier->id,
+            'devis_id' => $devis->id,
+            'libelle' => 'Modification du devis complémentaire #' . $devis->id,
+            'contexte' => Audit::contexte($dossier) + [
+                'devis_id' => $devis->id,
+                'devis_statut' => $devis->statut,
+            ],
+            'motif' => mb_substr(trim($data['motif']), 0, 2000),
+            'siege' => $dossier->siege,
+            'demandeur_id' => $request->user()->id,
+        ]);
+
+        return back()->with('success', 'Demande de modification envoyée à l’administrateur.');
     }
 
     public function updateDevisValidation(Request $request, Intervention $dossier)
@@ -472,6 +536,19 @@ class DossierController extends Controller
 
             // Facture existante (versement déjà reçu) : total contrôlé puis facture remise à jour
             $this->controlerEtResynchroniserFacture($dossier, $devis);
+
+            if ($this->estAdmin()) {
+                DemandeSuppression::enAttente()
+                    ->where('type', DemandeSuppression::TYPE_MODIFICATION)
+                    ->where('devis_id', $devis->id)
+                    ->update([
+                        'statut' => 'approuvee',
+                        'traite_par' => auth()->id(),
+                        'traite_le' => now(),
+                        'reponse' => 'Devis complémentaire modifié par l’administrateur.',
+                        'updated_at' => now(),
+                    ]);
+            }
         });
 
         // Devis complémentaire : retour sur sa fiche

@@ -26,7 +26,7 @@ const MENUS = {
         { label: 'Véhicules', route: 'admin.vehicules.status', icon: 'fa-solid fa-car', match: ['admin.vehicules.*'] },
         { label: 'Échéances véhicules', route: 'charge_client.vehicules.echeances.index', icon: 'fa-solid fa-calendar-days', match: ['charge_client.vehicules.echeances.*'] },
         { label: "Chiffre d'affaires", route: 'admin.chiffre-affaires', icon: 'fa-solid fa-chart-line', match: ['admin.chiffre-affaires'] },
-        { label: 'Suppressions', route: 'admin.demandes-suppression.index', icon: 'fa-solid fa-trash-can', match: ['admin.demandes-suppression.*'], pastille: 'demandesSuppression' },
+        { label: 'Demandes de suppression et modifications', route: 'admin.demandes-suppression.index', icon: 'fa-solid fa-file-pen', match: ['admin.demandes-suppression.*'], pastille: 'demandesSuppression' },
     ],
     receptionniste: [
         ACCUEIL,
@@ -82,7 +82,7 @@ const MENU_SUPERADMIN = [
     { label: 'Rapports', route: 'superadmin.rapports.index', icon: 'fa-solid fa-file-lines', match: ['superadmin.rapports.*'] },
     { label: 'Système', route: 'superadmin.systeme', icon: 'fa-solid fa-gears', match: ['superadmin.systeme*'] },
     { label: 'Petites fournitures', route: 'superadmin.petites-fournitures', icon: 'fa-solid fa-screwdriver-wrench', match: ['superadmin.petites-fournitures'] },
-    { label: 'Suppressions', route: 'admin.demandes-suppression.index', icon: 'fa-solid fa-trash-can', match: ['admin.demandes-suppression.*'], pastille: 'demandesSuppression' },
+    { label: 'Demandes de suppression et modifications', route: 'admin.demandes-suppression.index', icon: 'fa-solid fa-file-pen', match: ['admin.demandes-suppression.*'], pastille: 'demandesSuppression' },
     { label: 'Espace admin', route: 'superadmin.espace-admin', icon: 'fa-solid fa-user-shield', match: ['admin.*', 'superadmin.espace-admin'], separe: true },
 ];
 

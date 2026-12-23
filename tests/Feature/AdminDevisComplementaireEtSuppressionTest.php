@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\DemandeSuppression;
 use App\Models\Devis;
 use App\Models\Facture;
 use App\Models\Intervention;
@@ -144,6 +145,169 @@ class AdminDevisComplementaireEtSuppressionTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame(5000, TotauxFacture::totalDevis($complement->fresh()));
+    }
+
+    public function test_non_admin_can_edit_unpaid_complement_after_initial_payment_only(): void
+    {
+        $complement = $this->devis(true, 30000);
+        $this->encaisser(100000);
+        $administratif = User::factory()->create(['role' => 'administratif', 'siege' => 'SGK']);
+
+        $this->actingAs($administratif)
+            ->get(route('administration.facturation.show', [
+                'dossier' => $this->dossier->id,
+                'devis_id' => $complement->id,
+            ]))
+            ->assertInertia(fn ($page) => $page
+                ->where('dossier.devis_complements.0.a_paiement', false));
+
+        $this->actingAs($administratif)
+            ->get(route('administration.devis.edit', [
+                'dossier' => $this->dossier->id,
+                'devis_id' => $complement->id,
+            ]))
+            ->assertOk();
+
+        $this->actingAs($administratif)
+            ->put(route('administration.devis.update', $this->dossier->id), [
+                'devis_id' => $complement->id,
+                'lignes' => [$this->ligne('Complément modifié', 40000)],
+                'petite_fourniture_active' => false,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->encaisser(5000, $complement);
+
+        $this->actingAs($administratif)
+            ->get(route('administration.facturation.show', [
+                'dossier' => $this->dossier->id,
+                'devis_id' => $complement->id,
+            ]))
+            ->assertInertia(fn ($page) => $page
+                ->where('dossier.devis_complements.0.a_paiement', true));
+
+        $this->actingAs($administratif)
+            ->get(route('administration.devis.edit', [
+                'dossier' => $this->dossier->id,
+                'devis_id' => $complement->id,
+            ]))
+            ->assertForbidden();
+    }
+
+    public function test_non_admin_sends_modification_request_for_paid_complement_to_admin(): void
+    {
+        $complement = $this->devis(true, 30000);
+        $this->encaisser(10000, $complement);
+        $administratif = User::factory()->create(['role' => 'administratif', 'siege' => 'SGK']);
+        $routeDemande = route('administration.devis.complementaire.demande-modification', $this->dossier->id);
+
+        $this->actingAs($administratif)
+            ->post($routeDemande, ['devis_id' => $complement->id])
+            ->assertSessionHasErrors('motif');
+        $this->actingAs($administratif)
+            ->post($routeDemande, ['devis_id' => $complement->id, 'motif' => '     '])
+            ->assertSessionHasErrors('motif');
+
+        $this->actingAs($administratif)
+            ->get(route('administration.facturation.show', [
+                'dossier' => $this->dossier->id,
+                'devis_id' => $complement->id,
+            ]))
+            ->assertInertia(fn ($page) => $page
+                ->where('demandeModificationEnAttente', false)
+                ->where('dossier.devis.a_paiement', true));
+
+        $payload = [
+            'devis_id' => $complement->id,
+            'motif' => 'Corriger la désignation de la pièce facturée.',
+        ];
+        $this->actingAs($administratif)
+            ->post($routeDemande, $payload)
+            ->assertSessionHas('success');
+        $this->actingAs($administratif)->post($routeDemande, $payload);
+
+        $this->assertSame(1, DemandeSuppression::count());
+        $demande = DemandeSuppression::firstOrFail();
+        $this->assertSame(DemandeSuppression::TYPE_MODIFICATION, $demande->type);
+        $this->assertSame($complement->id, $demande->devis_id);
+        $this->assertSame($payload['motif'], $demande->motif);
+        $this->assertSame($this->dossier->id, $demande->cible_id);
+        $this->assertSame(1, $complement->fresh()->lignes()->count());
+
+        $this->actingAs($administratif)
+            ->get(route('administration.facturation.show', [
+                'dossier' => $this->dossier->id,
+                'devis_id' => $complement->id,
+            ]))
+            ->assertInertia(fn ($page) => $page
+                ->where('demandeModificationEnAttente', true));
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.demandes-suppression.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('enAttente.0.type_code', DemandeSuppression::TYPE_MODIFICATION)
+                ->where('enAttente.0.devis_id', $complement->id)
+                ->where('enAttente.0.devis_existe', true));
+
+        $this->actingAs($administratif)
+            ->get(route('administration.devis.edit', ['dossier' => $this->dossier->id, 'devis_id' => $complement->id]))
+            ->assertForbidden();
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.demandes-suppression.approuver-selection'), ['ids' => [$demande->id]])
+            ->assertSessionHas('error');
+        $this->assertSame('en_attente', $demande->fresh()->statut);
+
+        $this->actingAs($this->admin)
+            ->get(route('administration.devis.edit', ['dossier' => $this->dossier->id, 'devis_id' => $complement->id]))
+            ->assertOk();
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.demandes-suppression.approuver', $demande))
+            ->assertRedirect(route('administration.devis.edit', [
+                'dossier' => $this->dossier->id,
+                'devis_id' => $complement->id,
+            ]));
+        $this->assertSame('en_attente', $demande->fresh()->statut);
+
+        $this->actingAs($this->admin)
+            ->put(route('administration.devis.update', $this->dossier->id), [
+                'devis_id' => $complement->id,
+                'lignes' => [$this->ligne('Désignation corrigée', 40000)],
+                'petite_fourniture_active' => false,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('approuvee', $demande->fresh()->statut);
+        $this->assertSame(1, $complement->fresh()->lignes()->count());
+        $this->assertDatabaseHas('lignes_devis', [
+            'devis_id' => $complement->id,
+            'designation' => 'Désignation corrigée',
+        ]);
+        $this->assertDatabaseHas('interventions', ['id' => $this->dossier->id]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.demandes-suppression.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('traitees.0.type_code', DemandeSuppression::TYPE_MODIFICATION)
+                ->where('traitees.0.statut', 'approuvee')
+                ->where('traitees.0.devis_existe', true)
+                ->has('traitees', 1));
+    }
+
+    public function test_modification_request_is_rejected_when_complement_has_no_payment(): void
+    {
+        $complement = $this->devis(true, 30000);
+        $administratif = User::factory()->create(['role' => 'administratif', 'siege' => 'SGK']);
+
+        $this->actingAs($administratif)
+            ->post(route('administration.devis.complementaire.demande-modification', $this->dossier->id), [
+                'devis_id' => $complement->id,
+                'motif' => 'Ajouter une pièce au devis.',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame(0, DemandeSuppression::count());
     }
 
     public function test_initial_and_complementary_payments_have_independent_balances(): void
