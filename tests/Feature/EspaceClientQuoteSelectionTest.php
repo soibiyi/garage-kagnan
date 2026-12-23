@@ -187,6 +187,52 @@ class EspaceClientQuoteSelectionTest extends TestCase
         ]);
     }
 
+    public function test_complementary_payment_does_not_lock_initial_quote_and_is_returned_separately(): void
+    {
+        $client = $this->registerClient('0700000105');
+        $initial = $this->createQuoteFor($client);
+        $intervention = Intervention::findOrFail($initial->intervention_id);
+        $intervention->update(['statut' => 'accepte']);
+
+        $complement = Devis::create([
+            'intervention_id' => $intervention->id,
+            'statut' => 'accepte',
+            'is_complementaire' => true,
+            'facturation_independante' => true,
+        ]);
+        $complementLine = LigneDevis::create([
+            'devis_id' => $complement->id,
+            'designation' => 'Réparation complémentaire',
+            'quantite' => 1,
+            'pu_net' => 20000,
+            'montant_ht' => 20000,
+            'montant_ttc' => 23600,
+            'is_accepted' => true,
+        ]);
+        $factureComplement = Facture::forceCreate([
+            'intervention_id' => $intervention->id,
+            'devis_id' => $complement->id,
+            'numero_facture' => 'FAC-CLIENT-COMP-001',
+            'montant_total' => 23600,
+            'montant_paye' => 10000,
+            'statut' => 'partiellement_payee',
+        ]);
+        Paiement::create([
+            'facture_id' => $factureComplement->id,
+            'montant' => 10000,
+            'mode_paiement' => 'especes',
+        ]);
+
+        $this->patchJson("/espace-client/api/devis/{$initial->id}/choix", [
+            'lignes_acceptees' => [$initial->lignes()->first()->id],
+        ])->assertOk();
+
+        $this->getJson('/espace-client/api/me')
+            ->assertOk()
+            ->assertJsonPath('client.vehicules.0.interventions.0.devis_complementaires.0.facture.id', $factureComplement->id)
+            ->assertJsonPath('client.vehicules.0.interventions.0.factures.0.devis_complementaire', true);
+    }
+
     private function registerClient(string $telephone): Client
     {
         $this->postJson('/espace-client/inscription', [

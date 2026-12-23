@@ -6,6 +6,11 @@ import { FAMILLES, FAMILLE_PAR_DEFAUT } from '@/constants/familles.js';
 
 const props = defineProps({
     dossier: Object,
+    devisId: Number,
+    devisLibelle: String,
+    factureId: { type: Number, default: null },
+    factureHistoriqueCommun: { type: Boolean, default: false },
+    facturationOptions: { type: Array, default: () => [] },
     paiements: Array,
     resume: Object,
     dateFacture: { type: String, default: null },
@@ -51,6 +56,8 @@ const supprimerFacturation = () => {
 //   SGK-02102026/001 (OT)  →  SGK-FAC-02102026/001 (facture)
 // Si le dossier n'a pas d'OT, on retombe sur le numéro fourni par le serveur.
 const numeroFacture = computed(() => {
+    if (props.resume?.numero) return props.resume.numero;
+
     const ot = props.dossier?.numero_ot;
     const i = ot ? ot.indexOf('-') : -1;
     if (i > 0) return `${ot.slice(0, i)}-FAC-${ot.slice(i + 1)}`;
@@ -60,10 +67,13 @@ const numeroFacture = computed(() => {
 
 // Seules les lignes acceptées par le client sont facturées
 const lignesFacturees = computed(() =>
-    [
-        ...(props.dossier?.devis?.lignes || []),
-        ...(props.dossier?.devis_complements || []).flatMap(devis => devis.lignes || []),
-    ].filter(l => l.is_accepted)
+    (props.factureHistoriqueCommun
+        ? [
+            ...(props.dossier?.devis?.lignes || []),
+            ...(props.dossier?.devis_complements || []).flatMap(devis => devis.lignes || []),
+        ]
+        : (props.dossier?.devis?.lignes || [])
+    ).filter(l => l.is_accepted)
 );
 
 // Organiser et grouper les lignes facturées par famille avec calcul du sous-total HT par famille
@@ -145,6 +155,8 @@ const aujourdhui = new Date().toISOString().slice(0, 10);
 const modesPaiement = ['Especes', 'Carte Bancaire', 'Virement', 'Orange Money', 'MTN Money', 'Moov Money','Chèque', 'Wave','Djamo'];
 
 const form = useForm({
+    devis_id: props.devisId,
+    facture_id: props.factureId,
     montant: '',
     mode_paiement: 'Especes',
     notes: '',
@@ -163,6 +175,8 @@ const solderReste = () => {
 };
 
 const submitEncaissement = () => {
+    form.devis_id = props.devisId;
+    form.facture_id = props.factureId;
     form.post(route('administration.factures.encaisser', props.dossier.id), {
         preserveScroll: true,
         onSuccess: () => form.reset('montant', 'notes'),
@@ -173,7 +187,11 @@ const annulerPaiement = (paiement) => {
     if (!window.confirm(`Annuler le paiement de ${fmt(paiement.montant)} F ?`)) return;
 
     router.delete(
-        route('administration.factures.paiements.annuler', [props.dossier.id, paiement.id]),
+        route('administration.factures.paiements.annuler', {
+            id: props.dossier.id,
+            paiement: paiement.id,
+            facture_id: props.factureId,
+        }),
         { preserveScroll: true },
     );
 };
@@ -255,7 +273,7 @@ onUnmounted(() => {
                 <div class="flex items-center gap-2">
                     <h2 class="text-xl font-bold tracking-tight text-gray-900 flex items-center gap-2">
                         <i class="fa-solid fa-file-invoice-dollar text-[#E11D48]"></i>
-                        <span>Facture / Encaissement - OT : {{ dossier.numero_ot || dossier.id }}</span>
+                        <span>{{ devisLibelle || 'Facture' }} / Encaissement - OT : {{ dossier.numero_ot || dossier.id }}</span>
                     </h2>
                 </div>
                 <div class="flex items-center space-x-3">
@@ -271,7 +289,7 @@ onUnmounted(() => {
                     <!-- Admin : ajouter / retirer des éléments même après un versement -->
                     <Link
                         v-if="peutModifierFacture"
-                        :href="route('administration.devis.edit', dossier.id)"
+                        :href="`${route('administration.devis.edit', dossier.id)}?devis_id=${devisId}`"
                         class="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold uppercase tracking-wider rounded-lg shadow-sm transition text-xs"
                         title="Ajouter ou retirer des éléments de la facture (réservé à l’administrateur)"
                     >
@@ -306,17 +324,17 @@ onUnmounted(() => {
                     >
                         <span class="flex items-center gap-2">
                             <i class="fa-solid fa-circle-check"></i>
-                            Cette facture est entièrement soldée. Elle apparaît maintenant dans l'onglet « Soldées ».
+                            Cette facture est soldée. Les autres devis conservent leur propre suivi de paiement.
                         </span>
                         <span class="flex items-center gap-2">
                             <button type="button" @click="imprimer" class="px-3 py-1.5 bg-white border border-emerald-200 hover:bg-emerald-100 rounded-lg transition">
                                 Imprimer
                             </button>
                             <Link
-                                :href="route('administration.factures.index', { onglet: 'soldes' })"
+                                :href="route('administration.factures.index')"
                                 class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition"
                             >
-                                Voir les factures soldées
+                                Voir la facturation
                             </Link>
                             <button type="button" @click="vientDEtreSoldee = false" class="text-emerald-600 hover:text-emerald-800">
                                 <i class="fa-solid fa-xmark"></i>
@@ -324,6 +342,26 @@ onUnmounted(() => {
                         </span>
                     </div>
                 </transition>
+
+                <div v-if="facturationOptions.length > 1" class="print:hidden mb-4 flex flex-wrap gap-2">
+                    <Link
+                        v-for="option in facturationOptions"
+                        :key="`${option.facture_id || 'new'}-${option.devis_id || 'legacy'}`"
+                        :href="route('administration.factures.show', {
+                            id: dossier.id,
+                            devis_id: option.devis_id,
+                            facture_id: option.facture_id,
+                        })"
+                        class="rounded-lg border px-3 py-2 text-xs font-bold transition"
+                        :class="(factureId
+                            ? option.facture_id === factureId
+                            : option.devis_id === devisId)
+                            ? 'border-[#E11D48] bg-rose-50 text-[#E11D48]'
+                            : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'"
+                    >
+                        {{ option.label }} · reste {{ fmt(option.resume.reste) }} F
+                    </Link>
+                </div>
 
                 <div v-if="!dossier.devis" class="bg-white shadow-xl shadow-gray-200/50 rounded-2xl p-12 border border-gray-100 text-center print:hidden">
                     <div class="w-12 h-12 rounded-full bg-gray-50 border border-gray-200 flex items-center justify-center text-gray-400 mx-auto mb-3">
@@ -346,6 +384,7 @@ onUnmounted(() => {
                             <p class="text-xs text-gray-700 mb-0.5"><span class="font-semibold text-gray-900">N° :</span> {{ numeroFacture }}</p>
                             <p class="text-xs text-gray-700 mb-0.5"><span class="font-semibold text-gray-900">Date :</span> {{ formatDate(dateFacture || dossier.devis?.created_at) }}</p>
                             <p class="text-xs text-gray-700"><span class="font-semibold text-gray-900">Devis :</span> <span class="font-semibold text-emerald-600">Accepté</span></p>
+                            <p v-if="factureHistoriqueCommun" class="text-[10px] font-semibold text-amber-700">Suivi commun historique conservé</p>
                         </div>
                     </div>
 
@@ -545,6 +584,8 @@ onUnmounted(() => {
 
                         <!-- Formulaire d'encaissement (disparaît automatiquement quand la facture est soldée) -->
                         <form v-if="reste > 0" @submit.prevent="submitEncaissement" class="print:hidden bg-gray-50 border-t border-gray-900 p-3">
+                            <input v-model="form.devis_id" type="hidden" />
+                            <input v-model="form.facture_id" type="hidden" />
                             <p class="font-bold uppercase tracking-wider text-gray-900 mb-2">Enregistrer un versement</p>
                             <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                                 <div>

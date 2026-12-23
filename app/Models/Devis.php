@@ -12,6 +12,7 @@ class Devis extends Model
 
     protected $casts = [
         'is_complementaire' => 'boolean',
+        'facturation_independante' => 'boolean',
     ];
 
     public function intervention()

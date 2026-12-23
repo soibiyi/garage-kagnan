@@ -66,22 +66,77 @@ class AdminClientAttributionTest extends TestCase
         $this->actingAs($this->charge)->get(route('charge_client.clients.show', $a))->assertOk();
     }
 
-    public function test_already_followed_client_is_not_reassigned(): void
+    public function test_admin_can_reassign_client_without_deleting_interaction_history(): void
     {
-        $suivi = $this->client('Diallo');
-        $autre = User::factory()->create(['role' => 'charge_client', 'siege' => 'SGK']);
-        InteractionClient::create(['client_id' => $suivi->id, 'user_id' => $autre->id, 'type' => 'appel']);
-        $libre = $this->client('Bamba');
+        $client = $this->client('Diallo');
+        $ancienCharge = User::factory()->create(['role' => 'charge_client', 'siege' => 'SGK']);
+        $interaction = InteractionClient::create([
+            'client_id' => $client->id,
+            'user_id' => $ancienCharge->id,
+            'type' => 'appel',
+            'objet' => 'Historique à conserver',
+        ]);
 
         $this->actingAs($this->admin)
             ->post(route('admin.clients.attribuer'), [
                 'charge_id' => $this->charge->id,
-                'client_ids' => [$suivi->id, $libre->id],
+                'client_ids' => [$client->id],
             ])
-            ->assertSessionHas('success');
+            ->assertSessionHas('success', '1 client réattribué à ' . $this->charge->name . '.');
 
-        $this->assertDatabaseMissing('interaction_clients', ['client_id' => $suivi->id, 'user_id' => $this->charge->id]);
-        $this->assertDatabaseHas('interaction_clients', ['client_id' => $libre->id, 'user_id' => $this->charge->id, 'type' => 'attribution']);
+        $this->assertDatabaseHas('interaction_clients', [
+            'id' => $interaction->id,
+            'client_id' => $client->id,
+            'user_id' => $ancienCharge->id,
+            'objet' => 'Historique à conserver',
+        ]);
+        $this->assertDatabaseHas('interaction_clients', [
+            'client_id' => $client->id,
+            'user_id' => $this->charge->id,
+            'type' => InteractionClient::TYPE_ATTRIBUTION,
+        ]);
+
+        $this->actingAs($ancienCharge)
+            ->get(route('charge_client.clients.show', $client))
+            ->assertNotFound();
+        $this->actingAs($this->charge)
+            ->get(route('charge_client.clients.show', $client))
+            ->assertOk();
+
+        $client->forceFill(['portal_password_change_required' => false])->save();
+        $this->actingAs($client, 'client')
+            ->getJson('/espace-client/api/me')
+            ->assertOk()
+            ->assertJsonPath('client.charge_client.id', $this->charge->id);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.clients.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('clients.0.charge_ids', [$this->charge->id])
+                ->where('chargesClients', fn ($charges) => collect($charges)->firstWhere('id', $ancienCharge->id)['nb_clients'] === 0
+                    && collect($charges)->firstWhere('id', $this->charge->id)['nb_clients'] === 1));
+
+        $autreCharge = User::factory()->create(['role' => 'charge_client', 'siege' => 'SGK']);
+        $this->actingAs($this->admin)
+            ->post(route('admin.clients.attribuer'), [
+                'charge_id' => $autreCharge->id,
+                'client_ids' => [$client->id],
+            ])
+            ->assertSessionHas('success', '1 client réattribué à ' . $autreCharge->name . '.');
+
+        $this->assertSame(2, InteractionClient::where('client_id', $client->id)
+            ->where('type', InteractionClient::TYPE_ATTRIBUTION)->count());
+        $this->actingAs($this->charge)
+            ->get(route('charge_client.clients.show', $client))
+            ->assertNotFound();
+        $this->actingAs($autreCharge)
+            ->get(route('charge_client.clients.show', $client))
+            ->assertOk();
+
+        $this->actingAs($client, 'client')
+            ->getJson('/espace-client/api/me')
+            ->assertOk()
+            ->assertJsonPath('client.charge_client.id', $autreCharge->id);
     }
 
     public function test_only_admin_can_assign_and_only_to_a_charge_client(): void

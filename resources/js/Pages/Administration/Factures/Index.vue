@@ -438,13 +438,21 @@ const backText = computed(() => {
                                                 <span>Paiement enregistré</span>
                                             </span>
 
-                                            <Link
-                                                :href="route('administration.factures.show', dossier.id)"
-                                                class="inline-flex items-center justify-center gap-1.5 h-9 px-4 w-44 bg-[#E11D48] hover:bg-rose-700 text-white font-bold uppercase tracking-wider rounded-lg shadow-sm transition text-[11px] shrink-0"
-                                            >
-                                                <span>{{ estSolde(dossier) ? 'Voir la facture' : 'Facturer / Encaisser' }}</span>
-                                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                                            </Link>
+                                            <div class="flex flex-wrap justify-end gap-1">
+                                                <Link
+                                                    v-for="option in dossier.paiements_par_devis"
+                                                    :key="`${option.facture_id || 'new'}-${option.devis_id || 'legacy'}`"
+                                                    :href="route('administration.factures.show', {
+                                                        id: dossier.id,
+                                                        devis_id: option.devis_id,
+                                                        facture_id: option.facture_id,
+                                                    })"
+                                                    class="inline-flex items-center justify-center gap-1.5 min-h-9 px-3 bg-[#E11D48] hover:bg-rose-700 text-white font-bold tracking-wide rounded-lg shadow-sm transition text-[10px] shrink-0"
+                                                >
+                                                    <span>{{ option.label }} · {{ option.resume.reste > 0 ? 'Encaisser' : 'Soldé' }}</span>
+                                                    <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                                                </Link>
+                                            </div>
 
                                             <button
                                                 type="button"

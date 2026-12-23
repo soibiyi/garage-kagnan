@@ -96,6 +96,7 @@ class StoreDevisTest extends TestCase
                 'intervention_id' => $intervention->id,
                 'statut' => 'accepte',
                 'is_complementaire' => $quoteData['is_complementaire'],
+                'facturation_independante' => $quoteData['is_complementaire'],
             ]);
             LigneDevis::create([
                 'devis_id' => $devis->id,
@@ -112,7 +113,13 @@ class StoreDevisTest extends TestCase
             ->get(route('administration.factures.index'))
             ->assertInertia(fn ($page) => $page
                 ->where('dossiers.data.0.resume_paiement.total_ttc', 36462)
-                ->where('dossiers.data.0.resume_paiement.petite_fourniture', 1062));
+                ->has('dossiers.data.0.paiements_par_devis', 2)
+                ->where('dossiers.data.0.paiements_par_devis.0.label', 'Devis initial')
+                ->where('dossiers.data.0.paiements_par_devis.0.resume.total_ttc', 12154)
+                ->where('dossiers.data.0.paiements_par_devis.0.resume.petite_fourniture', 354)
+                ->where('dossiers.data.0.paiements_par_devis.1.label', 'Devis complémentaire')
+                ->where('dossiers.data.0.paiements_par_devis.1.resume.total_ttc', 24308)
+                ->where('dossiers.data.0.paiements_par_devis.1.resume.petite_fourniture', 708));
     }
 
     public function test_pending_complement_is_listed_and_validated_as_its_own_quote(): void

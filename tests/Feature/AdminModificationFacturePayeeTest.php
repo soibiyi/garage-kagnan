@@ -56,6 +56,7 @@ class AdminModificationFacturePayeeTest extends TestCase
         // Premier versement de 60 000 F
         $this->actingAs($this->admin)
             ->post(route('administration.factures.encaisser', $this->dossier->id), [
+                'devis_id' => $this->dossier->devis()->value('id'),
                 'montant' => 60000,
                 'mode_paiement' => 'Especes',
                 'date_paiement' => $this->premierVersementLe,
@@ -70,6 +71,7 @@ class AdminModificationFacturePayeeTest extends TestCase
 
         $this->actingAs($this->admin)
             ->post(route('administration.factures.encaisser', $this->dossier->id), [
+                'devis_id' => $this->dossier->devis()->value('id'),
                 'montant' => 1000,
                 'mode_paiement' => 'Especes',
                 'date_paiement' => now()->toDateString(),
@@ -115,6 +117,7 @@ class AdminModificationFacturePayeeTest extends TestCase
         foreach (['Chèque', 'Wave', 'Djamo'] as $mode) {
             $this->actingAs($this->admin)
                 ->post(route('administration.factures.encaisser', $this->dossier->id), [
+                    'devis_id' => $this->dossier->devis()->value('id'),
                     'montant' => 1000,
                     'mode_paiement' => $mode,
                     'date_paiement' => now()->toDateString(),
@@ -152,6 +155,7 @@ class AdminModificationFacturePayeeTest extends TestCase
     {
         $this->actingAs($this->admin)
             ->post(route('administration.factures.encaisser', $this->dossier->id), [
+                'devis_id' => $this->dossier->devis()->value('id'),
                 'montant' => 40000,
                 'mode_paiement' => 'Especes',
                 'date_paiement' => now()->toDateString(),

@@ -138,15 +138,17 @@ class ChargeClientController extends Controller
             ])
             // Pour l'admin : les chargés qui suivent chaque client (regroupement par carte)
             ->when($this->estAdmin(), fn ($q) => $q->with([
-                'interactions' => fn ($i) => $i->whereIn('user_id', $chargesClients->pluck('id'))->select('id', 'client_id', 'user_id'),
+                'interactions' => fn ($i) => $i->whereIn('user_id', $chargesClients->pluck('id'))
+                    ->select('id', 'client_id', 'user_id', 'type'),
+                'derniereAttributionChargeClient',
             ]))
             ->when(
                 $this->estChargeClient(),
                 fn ($q) => $q->whereIn(
                     'id',
-                    InteractionClient::query()
-                        ->select('client_id')
-                        ->where('user_id', auth()->id())
+                    Client::query()
+                        ->attribuesAuChargeClient(auth()->user())
+                        ->select('id')
                 )
             )
             ->when(!$this->estAdmin() && !$this->estChargeClient(), fn ($q) => $q->where(function ($clients) {
@@ -195,18 +197,22 @@ class ChargeClientController extends Controller
                 ->get();
         }
 
-        // Nombre de clients suivis par chaque chargé (pour les cartes)
-        $nbParCharge = InteractionClient::query()
-            ->whereIn('user_id', $chargesClients->pluck('id'))
-            ->whereNotNull('client_id')
-            ->selectRaw('user_id, COUNT(DISTINCT client_id) as nb')
-            ->groupBy('user_id')
-            ->pluck('nb', 'user_id');
+        // Nombre de clients actuellement attribués à chaque chargé (pour les cartes)
+        $nbParCharge = $chargesClients->mapWithKeys(fn ($charge) => [
+            $charge->id => Client::query()->attribuesAuChargeClient($charge)->count(),
+        ]);
 
         if ($this->estAdmin()) {
             $clients->each(function ($client) {
-                $client->setAttribute('charge_ids', $client->interactions->pluck('user_id')->unique()->values());
+                $attribution = $client->derniereAttributionChargeClient;
+                $client->setAttribute(
+                    'charge_ids',
+                    $attribution
+                        ? collect([$attribution->user_id])
+                        : $client->interactions->pluck('user_id')->unique()->values()
+                );
                 $client->unsetRelation('interactions');
+                $client->unsetRelation('derniereAttributionChargeClient');
             });
             $orphelinIds = $orphelins->pluck('id');
             $clients = $clients->reject(fn ($c) => $orphelinIds->contains($c->id));

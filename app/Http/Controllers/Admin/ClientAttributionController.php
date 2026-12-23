@@ -11,13 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-/**
- * Attribution manuelle, par l'administrateur, des clients non attribués à un chargé client.
- *
- * Un client « appartient » à un chargé client dès qu'il existe une interaction entre eux :
- * l'attribution crée donc une interaction de type « attribution » (sans véhicule), ce qui
- * ouvre immédiatement le client au chargé choisi sans toucher au reste du contrôle d'accès.
- */
+/** Attribution et réattribution manuelles des clients par l'administrateur. */
 class ClientAttributionController extends Controller
 {
     public function store(Request $request)
@@ -33,28 +27,53 @@ class ClientAttributionController extends Controller
         ]);
 
         $charge = User::findOrFail($data['charge_id']);
+        [$aAttribuer, $aReattribuer] = DB::transaction(function () use ($data, $charge, $request) {
+            $clients = Client::query()
+                ->whereIn('id', $data['client_ids'])
+                ->with([
+                    'derniereAttributionChargeClient',
+                    'interactions' => fn ($query) => $query
+                        ->whereHas('user', fn ($user) => $user->where('role', 'charge_client'))
+                        ->select('id', 'client_id', 'user_id', 'type'),
+                ])
+                ->lockForUpdate()
+                ->get(['id', 'nom', 'prenom']);
 
-        // Un client pris en charge entre-temps par un autre chargé n'est pas réattribué.
-        $aAttribuer = Client::query()
-            ->whereIn('id', $data['client_ids'])
-            ->whereDoesntHave('interactions', fn ($i) => $i->whereHas('user', fn ($u) => $u->where('role', 'charge_client')))
-            ->get(['id', 'nom', 'prenom']);
+            $aAttribuer = collect();
+            $aReattribuer = collect();
 
-        DB::transaction(function () use ($aAttribuer, $charge, $request) {
-            foreach ($aAttribuer as $client) {
+            foreach ($clients as $client) {
+                $derniereAttribution = $client->derniereAttributionChargeClient;
+                $chargesActuels = $derniereAttribution
+                    ? collect([$derniereAttribution->user_id])
+                    : $client->interactions->pluck('user_id')->unique();
+
+                if (
+                    ($derniereAttribution && (int) $derniereAttribution->user_id === (int) $charge->id)
+                    || (! $derniereAttribution && $chargesActuels->count() === 1 && (int) $chargesActuels->first() === (int) $charge->id)
+                ) {
+                    continue;
+                }
+
+                $reattribuer = $chargesActuels->isNotEmpty();
                 InteractionClient::create([
                     'client_id' => $client->id,
                     'user_id' => $charge->id,
                     'type' => InteractionClient::TYPE_ATTRIBUTION,
-                    'objet' => 'Client attribué par ' . $request->user()->name,
+                    'objet' => ($reattribuer ? 'Client réattribué par ' : 'Client attribué par ')
+                        . $request->user()->name,
                 ]);
+
+                ($reattribuer ? $aReattribuer : $aAttribuer)->push($client);
             }
+
+            return [$aAttribuer, $aReattribuer];
         });
 
-        // Une seule notification par attribution, même groupée
-        if ($aAttribuer->isNotEmpty()) {
+        $clientsModifies = $aAttribuer->concat($aReattribuer)->values();
+        if ($clientsModifies->isNotEmpty()) {
             $charge->notify(new ClientsAttribues(
-                $aAttribuer->map(fn (Client $c) => [
+                $clientsModifies->map(fn (Client $c) => [
                     'id' => $c->id,
                     'nom' => trim(($c->prenom ?? '') . ' ' . ($c->nom ?? '')) ?: 'Client',
                 ])->values()->all(),
@@ -62,14 +81,29 @@ class ClientAttributionController extends Controller
             ));
         }
 
-        $nb = $aAttribuer->count();
+        $nbAttribues = $aAttribuer->count();
+        $nbReattribues = $aReattribuer->count();
+        $nb = $nbAttribues + $nbReattribues;
         $ignores = count($data['client_ids']) - $nb;
 
-        $message = $nb === 0
-            ? 'Aucun client attribué : ils sont déjà suivis par un chargé client.'
-            : sprintf('%d client%s attribué%s à %s.', $nb, $nb > 1 ? 's' : '', $nb > 1 ? 's' : '', $charge->name)
-                . ($ignores > 0 ? sprintf(' %d déjà suivi%s ignoré%s.', $ignores, $ignores > 1 ? 's' : '', $ignores > 1 ? 's' : '') : '');
+        $segments = collect([
+            $nbAttribues > 0
+                ? sprintf('%d client%s attribué%s', $nbAttribues, $nbAttribues > 1 ? 's' : '', $nbAttribues > 1 ? 's' : '')
+                : null,
+            $nbReattribues > 0
+                ? sprintf('%d client%s réattribué%s', $nbReattribues, $nbReattribues > 1 ? 's' : '', $nbReattribues > 1 ? 's' : '')
+                : null,
+        ])->filter();
 
-        return back()->with($nb === 0 ? 'error' : 'success', $message);
+        if ($nb === 0) {
+            return back()->with('error', 'Aucun changement : les clients sont déjà attribués à ' . $charge->name . '.');
+        }
+
+        $message = $segments->join(' et ') . ' à ' . $charge->name . '.';
+        if ($ignores > 0) {
+            $message .= sprintf(' %d déjà attribué%s à ce chargé ignoré%s.', $ignores, $ignores > 1 ? 's' : '', $ignores > 1 ? 's' : '');
+        }
+
+        return back()->with('success', $message);
     }
 }

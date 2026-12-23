@@ -136,4 +136,9 @@ class Intervention extends Model
     {
         return $this->hasOne(Facture::class, 'intervention_id');
     }
+
+    public function factures()
+    {
+        return $this->hasMany(Facture::class, 'intervention_id');
+    }
 }

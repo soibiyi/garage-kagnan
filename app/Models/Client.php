@@ -136,6 +136,15 @@ class Client extends Authenticatable
         );
     }
 
+    /** Dernière attribution administrative, qui fait autorité sur les anciennes interactions. */
+    public function derniereAttributionChargeClient(): HasOne
+    {
+        return $this->hasOne(InteractionClient::class)->ofMany(
+            ['id' => 'max'],
+            fn ($interactions) => $interactions->where('type', InteractionClient::TYPE_ATTRIBUTION)
+        );
+    }
+
     /** Clients rattachés au siège : par leur fiche ou par un dossier ouvert dans ce siège. */
     public function scopeDuSiegeDe($query, ?string $siege)
     {
@@ -148,21 +157,36 @@ class Client extends Authenticatable
             ->orWhereHas('vehicules.interventions', fn ($interventions) => $interventions->where('siege', $siege)));
     }
 
-    /** Clients qu'aucun chargé client du siège n'a encore pris en charge (aucune interaction). */
+    /** Clients sans attribution administrative ni suivi par un chargé client du siège. */
     public function scopeOrphelins($query, ?string $siege)
     {
         return $query->duSiegeDe($siege)
+            ->whereDoesntHave('derniereAttributionChargeClient')
             ->whereDoesntHave('interactions', fn ($interactions) => $interactions
                 ->whereHas('user', fn ($users) => $users
                     ->where('role', 'charge_client')
                     ->where('siege', $siege)));
     }
 
+    /** Clients actuellement attribués à ce chargé, ou historiques sans attribution explicite. */
+    public function scopeAttribuesAuChargeClient($query, User $user)
+    {
+        return $query->where(function ($clients) use ($user) {
+            $clients->whereHas(
+                'derniereAttributionChargeClient',
+                fn ($attribution) => $attribution->where('user_id', $user->id)
+            )->orWhere(function ($legacy) use ($user) {
+                $legacy->whereDoesntHave('derniereAttributionChargeClient')
+                    ->whereHas('interactions', fn ($interactions) => $interactions->where('user_id', $user->id));
+            });
+        });
+    }
+
     /** Ce qu'un chargé client peut ouvrir : ses clients + les clients orphelins de son siège. */
     public function scopeAccessiblesAuChargeClient($query, User $user)
     {
         return $query->where(fn ($clients) => $clients
-            ->whereHas('interactions', fn ($interactions) => $interactions->where('user_id', $user->id))
+            ->attribuesAuChargeClient($user)
             ->orWhere(fn ($orphelins) => $orphelins->orphelins($user->siege)));
     }
 

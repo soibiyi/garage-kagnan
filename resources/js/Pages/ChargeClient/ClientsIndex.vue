@@ -47,9 +47,14 @@ const sourceClients = computed(() => {
 });
 
 /* ------------------------------------------------------------------ */
-/* Attribution des clients non attribués (administrateur)              */
+/* Attribution et réattribution des clients (administrateur)            */
 /* ------------------------------------------------------------------ */
-const modeAttribution = computed(() => props.peutAttribuer && selection.value === ORPHELINS);
+const modeAttribution = computed(() =>
+    props.peutAttribuer && (
+        selection.value === ORPHELINS
+        || props.chargesClients.some((charge) => charge.id === selection.value)
+    )
+);
 const chargesAttribuables = computed(() => props.chargesClients || []);
 const libelleCharge = (c) => (c.siege ? `${c.name} · ${c.siege}` : c.name);
 
@@ -393,6 +398,7 @@ const messageVide = computed(() => {
                         </template>
                         <template v-else-if="carteSelectionnee">
                             Clients suivis par {{ carteSelectionnee.est_moi ? 'vous' : carteSelectionnee.name }}
+                            <span v-if="peutAttribuer" class="font-medium text-[#8A8D8F]">— sélectionnez les clients à réattribuer pour corriger leur chargé client, sans supprimer leurs interactions.</span>
                         </template>
                     </p>
                 </section>
@@ -462,7 +468,7 @@ const messageVide = computed(() => {
                     </div>
                 </div>
 
-                <!-- ATTRIBUTION GROUPÉE (admin, clients non attribués) -->
+                <!-- ATTRIBUTION GROUPÉE (admin) -->
                 <div
                     v-if="modeAttribution && rowsFiltrees.length > 0"
                     class="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 sm:flex-row sm:items-center"
@@ -485,7 +491,7 @@ const messageVide = computed(() => {
                             :disabled="!coches.length"
                             class="min-h-10 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-[#0B0F19] focus:border-amber-500 focus:ring-amber-400/30 disabled:opacity-50 sm:w-64"
                         >
-                            <option value="" disabled>Attribuer la sélection à…</option>
+                            <option value="" disabled>{{ selection === ORPHELINS ? 'Attribuer la sélection à…' : 'Réattribuer la sélection à…' }}</option>
                             <option v-for="c in chargesAttribuables" :key="c.id" :value="c.id">{{ libelleCharge(c) }}</option>
                         </select>
                         <button
@@ -495,7 +501,7 @@ const messageVide = computed(() => {
                             @click="attribuer([...coches], chargeGroupe)"
                         >
                             <i class="fa-solid text-[11px]" :class="attributionEnCours ? 'fa-spinner fa-spin' : 'fa-user-check'" aria-hidden="true"></i>
-                            Attribuer
+                            {{ selection === ORPHELINS ? 'Attribuer' : 'Réattribuer' }}
                         </button>
                     </div>
                     <p v-if="!chargesAttribuables.length" class="text-xs font-bold text-red-600">
@@ -650,7 +656,7 @@ const messageVide = computed(() => {
                             v-model="chargeParClient[row.client.id]"
                             class="min-h-9 min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs font-bold text-[#0B0F19] focus:border-amber-500 focus:ring-amber-400/30"
                         >
-                            <option :value="undefined" disabled>Attribuer à…</option>
+                            <option :value="undefined" disabled>{{ selection === ORPHELINS ? 'Attribuer à…' : 'Réattribuer à…' }}</option>
                             <option v-for="c in chargesAttribuables" :key="c.id" :value="c.id">{{ libelleCharge(c) }}</option>
                         </select>
                         <button
@@ -660,7 +666,7 @@ const messageVide = computed(() => {
                             @click="attribuer([row.client.id], chargeParClient[row.client.id])"
                         >
                             <i class="fa-solid fa-user-check text-[10px]" aria-hidden="true"></i>
-                            Attribuer
+                            {{ selection === ORPHELINS ? 'Attribuer' : 'Réattribuer' }}
                         </button>
                     </div>
                     </div>

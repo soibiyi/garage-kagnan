@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Administrative;
 
 use App\Http\Controllers\Controller;
+use App\Models\Devis;
 use App\Models\Facture;
 use App\Models\Intervention;
 use App\Models\Paiement;
@@ -30,35 +31,106 @@ class FactureController extends Controller
         return TotauxFacture::totalAccepte($dossier);
     }
 
-    /** Numéro de facture, même format que celui affiché sur la vue. */
-    private function numeroFacture(Intervention $dossier): ?string
+    /** Numéro de facture propre au devis concerné. */
+    private function numeroFacture(Intervention $dossier, ?\App\Models\Devis $devis): ?string
     {
-        if (!$dossier->devis) {
+        if (! $devis) {
             return null;
         }
 
-        return 'F/1/ADMI/' . $dossier->devis->id . '/' . $dossier->devis->created_at->format('Y');
+        return 'F/1/ADMI/' . $devis->id . '/' . $devis->created_at->format('Y');
     }
 
     /** Résumé de paiement : total facturé, payé, reste, %, soldée. */
-    private function resume(Intervention $dossier, int $paye): array
+    private function resume(Intervention $dossier, ?\App\Models\Devis $devis, ?Facture $facture, int $paye): array
     {
-        $total = $this->totalAccepte($dossier);
+        $commun = $facture?->historique_commun
+            || ($devis && TotauxFacture::utiliseFacturationCommune($dossier, $devis));
+        $total = $facture?->historique_commun
+            ? (int) round((float) $facture->montant_total)
+            : ($commun ? $this->totalAccepte($dossier) : ($devis ? TotauxFacture::totalDevis($devis) : 0));
         $paye = max($paye, 0);
-
-        return [
-            'numero'       => $this->numeroFacture($dossier),
-            'total_ttc'    => $total,
-            'petite_fourniture' => $this->devisDuDossier($dossier)->sum(function ($devis) {
+        $petiteFourniture = 0;
+        if ($commun) {
+            $petiteFourniture = $this->devisDuDossier($dossier)->sum(function ($devis) {
                 $brut = (float) $devis->lignes->where('is_accepted', true)->sum('montant_ttc');
 
                 return PetiteFourniture::montant($devis, $brut);
-            }),
+            });
+        } elseif ($devis) {
+            $brut = (float) $devis->lignes->where('is_accepted', true)->sum('montant_ttc');
+            $petiteFourniture = PetiteFourniture::montant($devis, $brut);
+        }
+
+        return [
+            'numero'       => $facture?->numero_facture ?? $this->numeroFacture($dossier, $devis),
+            'total_ttc'    => $total,
+            'petite_fourniture' => $petiteFourniture,
             'montant_paye' => $paye,
             'reste'        => max($total - $paye, 0),
             'pourcentage'  => $total > 0 ? min(100, (int) round($paye * 100 / $total)) : 0,
             'soldee'       => $total > 0 && $paye >= $total,
         ];
+    }
+
+    /**
+     * Facturation options for a dossier. Legacy invoices remain a single shared
+     * entry; new complementary quotes each receive their own entry.
+     */
+    private function optionsPaiement(Intervention $dossier, $factures): array
+    {
+        $dossier->loadMissing(['devis.lignes', 'devisComplements.lignes']);
+        $legacy = $factures->firstWhere('historique_commun', true);
+
+        if (! $legacy && $dossier->devisComplements->contains(fn ($devis) => ! $devis->facturation_independante)) {
+            $legacy = $factures->first();
+            $paye = $legacy
+                ? (int) round((float) Paiement::where('facture_id', $legacy->id)->sum('montant'))
+                : 0;
+
+            return [[
+                'label' => 'Facture commune historique',
+                'devis_id' => $dossier->devis?->id,
+                'facture_id' => $legacy?->id,
+                'historique_commun' => true,
+                'resume' => $this->resume($dossier, $dossier->devis, $legacy, $paye),
+            ]];
+        }
+
+        $options = [];
+        if ($legacy) {
+            $paye = (int) round((float) Paiement::where('facture_id', $legacy->id)->sum('montant'));
+            $options[] = [
+                'label' => 'Facture commune historique',
+                'devis_id' => $dossier->devis?->id,
+                'facture_id' => $legacy->id,
+                'historique_commun' => true,
+                'resume' => $this->resume($dossier, $dossier->devis, $legacy, $paye),
+            ];
+        }
+
+        $devisList = collect([$dossier->devis])->filter()->concat($dossier->devisComplements);
+        foreach ($devisList as $devis) {
+            if ($legacy && (! $devis->is_complementaire || ! $devis->facturation_independante)) {
+                continue;
+            }
+
+            $facture = $factures->first(fn ($candidate) =>
+                (int) $candidate->devis_id === (int) $devis->id && ! $candidate->historique_commun
+            );
+            $paye = $facture
+                ? (int) round((float) Paiement::where('facture_id', $facture->id)->sum('montant'))
+                : 0;
+            $options[] = [
+                'label' => $devis->is_complementaire ? 'Devis complémentaire' : 'Devis initial',
+                'devis_id' => $devis->id,
+                'facture_id' => $facture?->id,
+                'historique_commun' => false,
+                'resume' => $this->resume($dossier, $devis, $facture, $paye),
+            ];
+        }
+
+        return $options;
     }
 
     /** Statut stocké dans la table factures. */
@@ -91,18 +163,24 @@ class FactureController extends Controller
 
         $factures = Facture::whereIn('intervention_id', collect($dossiers->items())->pluck('id'))
             ->get()
-            ->keyBy('intervention_id');
+            ->groupBy('intervention_id');
 
-        // Factures ayant déjà au moins un versement : leur devis n'est plus modifiable
-        $facturesAvecPaiement = Paiement::whereIn('facture_id', $factures->pluck('id'))
-            ->pluck('facture_id')
-            ->unique();
-
-        collect($dossiers->items())->each(function ($d) use ($factures, $facturesAvecPaiement) {
-            $facture = $factures->get($d->id);
-            $paye = (int) round((float) optional($facture)->montant_paye);
-            $d->setAttribute('resume_paiement', $this->resume($d, $paye));
-            $d->setAttribute('a_paiement', $facture !== null && $facturesAvecPaiement->contains($facture->id));
+        collect($dossiers->items())->each(function ($d) use ($factures) {
+            $options = $this->optionsPaiement($d, $factures->get($d->id, collect()));
+            $total = (int) collect($options)->sum(fn ($option) => $option['resume']['total_ttc']);
+            $paye = (int) collect($options)->sum(fn ($option) => $option['resume']['montant_paye']);
+            $d->setAttribute('paiements_par_devis', $options);
+            $d->setAttribute('resume_paiement', [
+                'total_ttc' => $total,
+                'montant_paye' => $paye,
+                'reste' => max($total - $paye, 0),
+                'pourcentage' => $total > 0 ? min(100, (int) round($paye * 100 / $total)) : 0,
+                'soldee' => count($options) > 0 && collect($options)->every(fn ($option) => $option['resume']['soldee']),
+            ]);
+            $initial = collect($options)->first(fn ($option) =>
+                $option['historique_commun'] || $option['devis_id'] === $d->devis?->id
+            );
+            $d->setAttribute('a_paiement', (bool) ($initial && $initial['resume']['montant_paye'] > 0));
         });
 
         return Inertia::render('Administration/Factures/Index', [
@@ -125,7 +203,7 @@ class FactureController extends Controller
 
         $factures = Facture::whereIn('intervention_id', $dossiers->pluck('id'))
             ->get()
-            ->keyBy('intervention_id');
+            ->groupBy('intervention_id');
 
         $headers = [
             "Content-type"        => "text/csv; charset=UTF-8",
@@ -153,11 +231,18 @@ class FactureController extends Controller
             ], ";");
 
             foreach ($dossiers as $dossier) {
-                $facture = $factures->get($dossier->id);
-                $paye = $facture ? (int) round((float) $facture->montant_paye) : 0;
-                $resume = $this->resume($dossier, $paye);
+                $facturesDossier = $factures->get($dossier->id, collect());
+                $options = $this->optionsPaiement($dossier, $facturesDossier);
+                $totalTtc = (int) collect($options)->sum(fn ($option) => $option['resume']['total_ttc']);
+                $encaissement = (int) collect($options)->sum(fn ($option) => $option['resume']['montant_paye']);
+                $resume = [
+                    'total_ttc' => $totalTtc,
+                    'montant_paye' => $encaissement,
+                    'reste' => max($totalTtc - $encaissement, 0),
+                ];
 
-                $numeroFacture = $resume['numero'] ?? ($dossier->numero_ot ?? ('#' . $dossier->id));
+                $numeroFacture = collect($options)->pluck('resume.numero')->filter()->implode(', ')
+                    ?: ($dossier->numero_ot ?? ('#' . $dossier->id));
                 $immatriculation = $dossier->vehicule?->immatriculation ?? '';
                 
                 $clientNom = $dossier->vehicule?->client?->nom ?? '';
@@ -165,15 +250,18 @@ class FactureController extends Controller
                 $client = trim("{$clientNom} {$clientPrenom}") ?: 'N/A';
 
                 $dateFacture = optional(
-                    $facture?->date_facture ?? $dossier->devis?->created_at ?? $dossier->created_at
+                    $facturesDossier->sortByDesc('date_facture')->first()?->date_facture
+                        ?? $dossier->devis?->created_at
+                        ?? $dossier->created_at
                 )->format('d/m/Y') ?? '';
                 $totalTtc = $resume['total_ttc'];
                 $remise = 0;
                 $netTtc = $totalTtc - $remise;
-                $encaissement = $resume['montant_paye'];
                 $creance = $resume['reste'];
 
-                $dernierPaiement = $facture ? Paiement::where('facture_id', $facture->id)->latest('date_paiement')->first() : null;
+                $dernierPaiement = $facturesDossier->isNotEmpty()
+                    ? Paiement::whereIn('facture_id', $facturesDossier->pluck('id'))->latest('date_paiement')->first()
+                    : null;
                 $modePaiement = $dernierPaiement?->mode_paiement ?? 'ESPECES';
 
                 fputcsv($file, [
@@ -199,11 +287,33 @@ class FactureController extends Controller
     /**
      * Détail d'un dossier + historique des versements.
      */
-    public function show($id)
+    public function show(Request $request, $id)
     {
         $dossier = Intervention::duSiege()->with(['vehicule.client', 'devis.lignes', 'devisComplements.lignes'])->findOrFail($id);
+        $devisList = collect([$dossier->devis])->filter()->concat($dossier->devisComplements);
+        $devis = $request->filled('devis_id')
+            ? $devisList->firstWhere('id', (int) $request->query('devis_id'))
+            : $dossier->devis;
+        abort_unless($devis, 404);
 
-        $facture = Facture::where('intervention_id', $dossier->id)->first();
+        $factures = Facture::where('intervention_id', $dossier->id)->get();
+        $facture = $request->filled('facture_id')
+            ? $factures->firstWhere('id', (int) $request->query('facture_id'))
+            : null;
+        abort_if($request->filled('facture_id') && ! $facture, 404);
+        abort_if($facture && ! $facture->historique_commun && (int) $facture->devis_id !== (int) $devis->id, 404);
+
+        if (! $facture) {
+            $facture = TotauxFacture::utiliseFacturationCommune($dossier, $devis)
+                ? (TotauxFacture::factureCommune($dossier) ?? $factures->first())
+                : $factures->first(fn ($candidate) =>
+                    (int) $candidate->devis_id === (int) $devis->id && ! $candidate->historique_commun
+                );
+        }
+        $historiqueCommun = $facture?->historique_commun
+            || TotauxFacture::utiliseFacturationCommune($dossier, $devis);
+        $options = $this->optionsPaiement($dossier, $factures);
+        $dossier->setRelation('devis', $devis);
 
         $paiements = $facture
             ? Paiement::with('enregistrePar:id,name')
@@ -223,10 +333,15 @@ class FactureController extends Controller
 
         return Inertia::render('Administration/Factures/Show', [
             'dossier'   => $dossier,
+            'devisId' => $devis->id,
+            'devisLibelle' => $devis->is_complementaire ? 'Devis complémentaire' : 'Devis initial',
+            'factureId' => $facture?->id,
+            'factureHistoriqueCommun' => $historiqueCommun,
+            'facturationOptions' => $options,
             'paiements' => $paiements,
-            'resume'    => $this->resume($dossier, (int) $paiements->sum('montant')),
+            'resume'    => $this->resume($dossier, $devis, $facture, (int) $paiements->sum('montant')),
             'dateFacture' => $facture?->date_facture?->toDateString()
-                ?? $dossier->devis?->created_at?->toDateString(),
+                ?? $devis->created_at?->toDateString(),
         ]);
     }
 
@@ -236,6 +351,8 @@ class FactureController extends Controller
     public function storeEncaissement(Request $request, $id)
     {
         $request->validate([
+            'devis_id' => 'required|integer',
+            'facture_id' => 'nullable|integer',
             'montant' => 'required|integer|min:1',
             'mode_paiement' => 'required|string|in:Especes,Carte Bancaire,Virement,Orange Money,MTN Money,Moov Money,Chèque,Wave,Djamo',
             'notes' => 'nullable|string|max:255',
@@ -247,27 +364,60 @@ class FactureController extends Controller
         DB::transaction(function () use ($request, $id, &$erreur) {
             $dossier = Intervention::duSiege()->lockForUpdate()->findOrFail($id);
             $dossier->load(['devis.lignes', 'devisComplements.lignes']);
+            $devis = collect([$dossier->devis])->filter()->concat($dossier->devisComplements)
+                ->firstWhere('id', (int) $request->devis_id);
+            abort_unless($devis, 404);
 
-            $total = $this->totalAccepte($dossier);
+            $commun = TotauxFacture::utiliseFacturationCommune($dossier, $devis);
+            $total = $commun ? $this->totalAccepte($dossier) : TotauxFacture::totalDevis($devis);
 
             if ($total <= 0) {
-                $erreur = "Aucune ligne acceptée à facturer pour ce dossier.";
+                $erreur = "Aucune ligne acceptée à facturer pour ce devis.";
                 return;
             }
 
-            $facture = Facture::where('intervention_id', $dossier->id)->first();
+            $facture = $request->filled('facture_id')
+                ? Facture::where('intervention_id', $dossier->id)->lockForUpdate()->findOrFail($request->facture_id)
+                : null;
+
+            if ($facture) {
+                abort_if($facture->historique_commun && ! $commun, 404);
+                abort_if(! $facture->historique_commun && (int) $facture->devis_id !== (int) $devis->id, 404);
+                if ($commun) {
+                    $facture->historique_commun = true;
+                }
+            }
+
+            if (! $facture && $commun) {
+                $facture = TotauxFacture::factureCommune($dossier)
+                    ?? Facture::where('intervention_id', $dossier->id)->lockForUpdate()->first();
+                if ($facture) {
+                    $facture->historique_commun = true;
+                }
+            }
+
+            if (! $facture && ! $commun) {
+                $facture = Facture::where('devis_id', $devis->id)
+                    ->where('historique_commun', false)
+                    ->lockForUpdate()
+                    ->first();
+            }
 
             if (!$facture) {
                 $facture = (new Facture)->forceFill([
                     'intervention_id' => $dossier->id,
-                    'devis_id'        => $dossier->devis->id,
-                    'numero_facture'  => $this->numeroFacture($dossier),
+                    'devis_id'        => $commun ? $dossier->devis->id : $devis->id,
+                    'historique_commun' => $commun,
+                    'numero_facture'  => $this->numeroFacture($dossier, $commun ? $dossier->devis : $devis),
                     'montant_total'   => $total,
                     'montant_paye'    => 0,
                     'statut'          => 'impayee',
                 ]);
-                $facture->save();
             }
+
+            $facture->forceFill([
+                'montant_total' => $total,
+            ])->save();
 
             $dejaPaye = (int) round((float) Paiement::where('facture_id', $facture->id)->sum('montant'));
             $reste = max($total - $dejaPaye, 0);
@@ -320,20 +470,22 @@ class FactureController extends Controller
     {
         abort_unless($request->user()->role === 'admin', 403, 'Seul un administrateur peut annuler un paiement.');
 
-        DB::transaction(function () use ($id, $paiement) {
+        DB::transaction(function () use ($request, $id, $paiement) {
             $dossier = Intervention::duSiege()->lockForUpdate()->findOrFail($id);
             $dossier->load(['devis.lignes', 'devisComplements.lignes']);
 
-            $facture = Facture::where('intervention_id', $dossier->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $facture = $request->filled('facture_id')
+                ? Facture::where('intervention_id', $dossier->id)->lockForUpdate()->findOrFail($request->facture_id)
+                : Facture::where('intervention_id', $dossier->id)->lockForUpdate()->findOrFail($paiement->facture_id);
 
             abort_unless($paiement->facture_id === $facture->id, 404);
 
             $paiement->delete();
 
             $nouveauPaye = (int) round((float) Paiement::where('facture_id', $facture->id)->sum('montant'));
-            $total = $this->totalAccepte($dossier);
+            $total = $facture->historique_commun
+                ? $this->totalAccepte($dossier)
+                : TotauxFacture::totalDevis($facture->devis);
 
             $facture->forceFill([
                 'montant_total' => $total,

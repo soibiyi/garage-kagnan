@@ -10,6 +10,7 @@ class Facture extends Model
 
     protected $casts = [
         'date_facture' => 'date',
+        'historique_commun' => 'boolean',
     ];
 
     public function intervention()

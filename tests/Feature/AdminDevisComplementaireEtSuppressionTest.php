@@ -7,8 +7,10 @@ use App\Models\Devis;
 use App\Models\Facture;
 use App\Models\Intervention;
 use App\Models\LigneDevis;
+use App\Models\Paiement;
 use App\Models\User;
 use App\Models\Vehicule;
+use App\Support\TotauxFacture;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -42,6 +44,7 @@ class AdminDevisComplementaireEtSuppressionTest extends TestCase
             'intervention_id' => $this->dossier->id,
             'statut' => $statut,
             'is_complementaire' => $complementaire,
+            'facturation_independante' => $complementaire,
             'petite_fourniture_active' => false,
         ]);
         LigneDevis::create([
@@ -65,10 +68,11 @@ class AdminDevisComplementaireEtSuppressionTest extends TestCase
         return ['quantite' => 1, 'designation' => $designation, 'pu_net' => $prix, 'remise' => 0, 'ne_pas_appliquer_tva' => true, 'is_accepted' => true];
     }
 
-    private function encaisser(int $montant): void
+    private function encaisser(int $montant, ?Devis $devis = null): void
     {
         $this->actingAs($this->admin)
             ->post(route('administration.factures.encaisser', $this->dossier->id), [
+                'devis_id' => ($devis ?? $this->principal)->id,
                 'montant' => $montant,
                 'mode_paiement' => 'Especes',
                 'date_paiement' => now()->toDateString(),
@@ -102,7 +106,7 @@ class AdminDevisComplementaireEtSuppressionTest extends TestCase
     public function test_admin_modifies_a_validated_complementary_quote_after_a_payment(): void
     {
         $complement = $this->devis(true, 30000);
-        $this->encaisser(110000);
+        $this->encaisser(100000);
 
         $this->actingAs($this->admin)
             ->get(route('administration.devis.edit', ['dossier' => $this->dossier->id, 'devis_id' => $complement->id]))
@@ -110,8 +114,8 @@ class AdminDevisComplementaireEtSuppressionTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->where('modeEdition', true)
                 ->where('devisId', $complement->id)
-                ->where('facturation.encaisse', 110000)
-                ->where('facturation.total_autres_devis', 100000));
+                ->where('facturation.encaisse', 0)
+                ->where('facturation.total_autres_devis', 0));
 
         $this->actingAs($this->admin)
             ->put(route('administration.devis.update', $this->dossier->id), [
@@ -125,18 +129,108 @@ class AdminDevisComplementaireEtSuppressionTest extends TestCase
         $this->assertCount(1, $this->principal->fresh()->lignes);
         $this->assertCount(2, $complement->fresh()->lignes);
 
-        $facture = Facture::where('intervention_id', $this->dossier->id)->firstOrFail();
-        $this->assertEquals(150000, (float) $facture->montant_total);
-        $this->assertSame('partiellement_payee', $facture->statut);
+        $factureInitiale = Facture::where('devis_id', $this->principal->id)->firstOrFail();
+        $this->assertEquals(100000, (float) $factureInitiale->montant_total);
+        $this->assertEquals(100000, (float) $factureInitiale->montant_paye);
+        $this->assertSame('payee', $factureInitiale->statut);
 
-        // Ne peut pas descendre sous l'encaissé (100 000 + 5 000 < 110 000)
+        // Le paiement du devis initial ne bloque pas la modification du devis complémentaire.
         $this->actingAs($this->admin)
             ->put(route('administration.devis.update', $this->dossier->id), [
                 'devis_id' => $complement->id,
                 'lignes' => [$this->ligne('Complément', 5000)],
                 'petite_fourniture_active' => false,
             ])
-            ->assertSessionHasErrors('lignes');
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(5000, TotauxFacture::totalDevis($complement->fresh()));
+    }
+
+    public function test_initial_and_complementary_payments_have_independent_balances(): void
+    {
+        $complement = $this->devis(true, 30000);
+
+        $this->encaisser(40000, $this->principal);
+        $this->encaisser(10000, $complement);
+
+        $factureInitiale = Facture::where('devis_id', $this->principal->id)->firstOrFail();
+        $factureComplementaire = Facture::where('devis_id', $complement->id)->firstOrFail();
+
+        $this->assertSame(60000.0, (float) $factureInitiale->fresh()->montant_total - (float) $factureInitiale->fresh()->montant_paye);
+        $this->assertSame(20000.0, (float) $factureComplementaire->fresh()->montant_total - (float) $factureComplementaire->fresh()->montant_paye);
+
+        $this->actingAs($this->admin)
+            ->get(route('administration.factures.show', [
+                'id' => $this->dossier->id,
+                'devis_id' => $complement->id,
+                'facture_id' => $factureComplementaire->id,
+            ]))
+            ->assertInertia(fn ($page) => $page
+                ->where('resume.total_ttc', 30000)
+                ->where('resume.montant_paye', 10000)
+                ->where('resume.reste', 20000)
+                ->has('facturationOptions', 2)
+                ->where('facturationOptions.0.devis_id', $this->principal->id)
+                ->where('facturationOptions.1.devis_id', $complement->id)
+                ->has('paiements', 1));
+
+        $this->actingAs($this->admin)
+            ->get(route('administration.factures.index'))
+            ->assertInertia(fn ($page) => $page
+                ->has('dossiers.data.0.paiements_par_devis', 2)
+                ->where('dossiers.data.0.paiements_par_devis.0.resume.reste', 60000)
+                ->where('dossiers.data.0.paiements_par_devis.1.resume.reste', 20000));
+
+        $paiementComplementaire = Paiement::where('facture_id', $factureComplementaire->id)->firstOrFail();
+        $this->actingAs($this->admin)
+            ->delete(route('administration.factures.paiements.annuler', [
+                'id' => $this->dossier->id,
+                'paiement' => $paiementComplementaire->id,
+                'facture_id' => $factureComplementaire->id,
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(40000.0, (float) Paiement::where('facture_id', $factureInitiale->id)->sum('montant'));
+        $this->assertSame(0.0, (float) Paiement::where('facture_id', $factureComplementaire->id)->sum('montant'));
+    }
+
+    public function test_legacy_shared_invoice_history_remains_common(): void
+    {
+        $complement = $this->devis(true, 30000);
+        $complement->update(['facturation_independante' => false]);
+
+        $facture = Facture::forceCreate([
+            'intervention_id' => $this->dossier->id,
+            'devis_id' => $this->principal->id,
+            'numero_facture' => 'FAC-LEGACY-1',
+            'montant_total' => 130000,
+            'montant_paye' => 50000,
+            'statut' => 'partiellement_payee',
+            'historique_commun' => true,
+        ]);
+        Paiement::forceCreate([
+            'facture_id' => $facture->id,
+            'montant' => 50000,
+            'mode_paiement' => 'Especes',
+            'date_paiement' => now(),
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('administration.factures.show', [
+                'id' => $this->dossier->id,
+                'devis_id' => $this->principal->id,
+                'facture_id' => $facture->id,
+            ]))
+            ->assertInertia(fn ($page) => $page
+                ->where('factureHistoriqueCommun', true)
+                ->where('resume.total_ttc', 130000)
+                ->where('resume.montant_paye', 50000)
+                ->where('resume.reste', 80000));
+
+        $this->encaisser(10000, $this->principal);
+
+        $this->assertSame(60000.0, (float) Paiement::where('facture_id', $facture->id)->sum('montant'));
+        $this->assertSame(130000.0, (float) $facture->fresh()->montant_total);
     }
 
     public function test_admin_deletes_a_validated_main_quote_with_its_complement(): void
@@ -167,19 +261,19 @@ class AdminDevisComplementaireEtSuppressionTest extends TestCase
         $this->assertSame('accepte', $this->dossier->fresh()->statut);
     }
 
-    public function test_deletion_refused_when_payments_exceed_remaining_total(): void
+    public function test_payment_on_initial_quote_does_not_block_deleting_unpaid_complement(): void
     {
         $complement = $this->devis(true, 30000);
-        $this->encaisser(110000);
+        $this->encaisser(100000);
 
         $this->actingAs($this->admin)
             ->delete(route('administration.devis.destroy', ['dossier' => $this->dossier->id, 'devis' => $complement->id]))
-            ->assertSessionHas('error');
+            ->assertSessionHas('success');
         $this->actingAs($this->admin)
             ->delete(route('administration.devis.destroy', ['dossier' => $this->dossier->id, 'devis' => $this->principal->id]))
             ->assertSessionHas('error');
 
-        $this->assertNotNull(Devis::find($complement->id));
+        $this->assertNull(Devis::find($complement->id));
         $this->assertNotNull(Devis::find($this->principal->id));
     }
 

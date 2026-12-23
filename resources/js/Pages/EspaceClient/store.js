@@ -22,7 +22,8 @@ function statutAffiche(intervention, devis = intervention?.devis) {
     return statutDevis[devis?.statut] || devis?.statut || 'En attente'
   }
 
-  const facture = intervention?.facture
+  const facture = devis?.facture
+    || (!devis?.is_complementaire ? intervention?.facture : null)
   if (!facture) {
     return statutDevis[devis?.statut] || devis?.statut || 'En attente'
   }
@@ -65,6 +66,12 @@ function mapClient(client) {
         ...intervention.facture,
         paiements: intervention.facture.paiements || [],
       } : null,
+      factures: (intervention.factures || []).map(facture => ({
+        ...facture,
+        montant_total: Number(facture.montant_total || 0),
+        montant_paye: Number(facture.montant_paye || 0),
+        paiements: facture.paiements || [],
+      })),
     }))
   )
   interventions.sort((a, b) => new Date(b.date_reception || 0) - new Date(a.date_reception || 0))
@@ -88,11 +95,11 @@ function mapClient(client) {
           date: devisIntervention.created_at,
           objet: `${intervention.vehicule.modele || ''}`.trim() || 'Intervention atelier',
           statut: statutAffiche(intervention, devisIntervention),
-          facture: intervention.facture ? {
-            ...intervention.facture,
-            montant_total: Number(intervention.facture.montant_total || 0),
-            montant_paye: Number(intervention.facture.montant_paye || 0),
-            paiements: intervention.facture.paiements || [],
+          facture: devisIntervention.facture ? {
+            ...devisIntervention.facture,
+            montant_total: Number(devisIntervention.facture.montant_total || 0),
+            montant_paye: Number(devisIntervention.facture.montant_paye || 0),
+            paiements: devisIntervention.facture.paiements || [],
           } : null,
           lignes,
           petite_fourniture_active: devisIntervention.petite_fourniture_active,
@@ -111,7 +118,7 @@ function mapClient(client) {
           selectionPossible: devisIntervention.statut === 'en_attente'
             && (intervention.statut === 'attente_accord'
               || (intervention.statut === 'accepte'
-                && (devisIntervention.is_complementaire || !intervention.facture?.paiements?.length))),
+                && !devisIntervention.facture?.paiements?.length)),
         }
       })
   )
@@ -141,7 +148,9 @@ function mapClient(client) {
         date: intervention.date_reception,
         objet: intervention.numero_ot || 'Intervention atelier',
         lieu: 'Garage Kagnan',
-        montant: Number(intervention.facture?.montant_total || intervention.devis?.montant_total_ttc || 0),
+        montant: intervention.factures?.length
+          ? intervention.factures.reduce((total, facture) => total + Number(facture.montant_total || 0), 0)
+          : Number(intervention.facture?.montant_total || intervention.devis?.montant_total_ttc || 0),
       })),
     suivi: {
       actif: Boolean(activeIntervention),

@@ -205,14 +205,16 @@ public function chat(Request $request, Client $client)
 
         $client->load([
             'chargeClientRattache.user:id,name,telephone',
+            'derniereAttributionChargeClient.user:id,name,telephone',
             'vehicules.reparationsExternes',
             'vehicules.interventions' => fn ($query) => $query
-                ->with(['devis.lignes', 'devisComplements.lignes', 'facture.paiements'])
+                ->with(['devis.lignes', 'devisComplements.lignes', 'factures.paiements'])
                 ->latest('date_reception'),
             'portalRequests.vehicule',
             'portalRequests.chauffeur:id,name',
             'portalRequests.position',
         ]);
+        $chargeClient = $client->derniereAttributionChargeClient ?? $client->chargeClientRattache;
 
         return response()->json([
             'client' => [
@@ -222,10 +224,10 @@ public function chat(Request $request, Client $client)
                 'nom' => $client->nom,
                 'prenom' => $client->prenom,
                 'telephone' => $client->telephone,
-                'charge_client' => $client->chargeClientRattache?->user ? [
-                    'id' => $client->chargeClientRattache->user->id,
-                    'name' => $client->chargeClientRattache->user->name,
-                    'telephone' => $client->chargeClientRattache->user->telephone,
+                'charge_client' => $chargeClient?->user ? [
+                    'id' => $chargeClient->user->id,
+                    'name' => $chargeClient->user->name,
+                    'telephone' => $chargeClient->user->telephone,
                 ] : null,
                 'email' => $client->email,
                 'adresse' => $client->adresse,
@@ -281,7 +283,14 @@ public function chat(Request $request, Client $client)
                         'kilometrage' => $reparation->kilometrage,
                         'montant' => $reparation->montant,
                     ]),
-                    'interventions' => $vehicule->interventions->map(fn ($intervention) => [
+                    'interventions' => $vehicule->interventions->map(function ($intervention) {
+                        $factures = $intervention->factures;
+                        $facturePrincipale = $intervention->devis
+                            ? $factures->firstWhere('devis_id', $intervention->devis->id)
+                            : null;
+                        $facturePrincipale ??= $factures->firstWhere('historique_commun', true);
+
+                        return [
                         'id' => $intervention->id,
                         'numero_ot' => $intervention->numero_ot,
                         'date_reception' => $intervention->date_reception,
@@ -324,22 +333,25 @@ public function chat(Request $request, Client $client)
                                 'url' => Storage::disk('public')->url($path),
                             ])->values(),
                         ],
-                        'devis' => $intervention->devis ? $this->serialiserDevisClient($intervention->devis) : null,
-                        'devis_complementaires' => $intervention->devisComplements
-                            ->map(fn (Devis $devis) => $this->serialiserDevisClient($devis)),
-                        'facture' => $intervention->facture ? [
-                            'numero_facture' => $intervention->facture->numero_facture,
-                            'montant_total' => $intervention->facture->montant_total,
-                            'montant_paye' => $intervention->facture->montant_paye,
-                            'statut' => $intervention->facture->statut,
-                            'paiements' => $intervention->facture->paiements->map(fn ($paiement) => [
-                                'montant' => $paiement->montant,
-                                'mode_paiement' => $paiement->mode_paiement,
-                                'date_paiement' => $paiement->date_paiement,
-                                'notes' => $paiement->notes,
-                            ]),
-                        ] : null,
-                    ]),
+                        'devis' => $intervention->devis
+                            ? $this->serialiserDevisClient($intervention->devis, $facturePrincipale)
+                            : null,
+                        'devis_complementaires' => $intervention->devisComplements->map(function (Devis $devis) use ($factures) {
+                            $facture = $factures->firstWhere('devis_id', $devis->id);
+                            if (! $facture && ! $devis->facturation_independante) {
+                                $facture = $factures->firstWhere('historique_commun', true);
+                            }
+
+                            return $this->serialiserDevisClient($devis, $facture);
+                        }),
+                        'factures' => $factures->map(function (Facture $facture) use ($intervention) {
+                            $devis = $intervention->devisComplements->firstWhere('id', $facture->devis_id);
+
+                            return $this->serialiserFactureClient($facture, (bool) $devis);
+                        }),
+                        'facture' => $facturePrincipale ? $this->serialiserFactureClient($facturePrincipale) : null,
+                    ];
+                    }),
                 ]),
             ],
         ]);
@@ -408,12 +420,14 @@ public function chat(Request $request, Client $client)
             ]);
     }
 
-    private function serialiserDevisClient(Devis $devis): array
+    private function serialiserDevisClient(Devis $devis, ?Facture $facture = null): array
     {
         return [
             'id' => $devis->id,
             'statut' => $devis->statut,
             'is_complementaire' => $devis->is_complementaire,
+            'facturation_independante' => $devis->facturation_independante,
+            'facture' => $facture ? $this->serialiserFactureClient($facture) : null,
             'montant_diagnostic' => $devis->montant_diagnostic,
             'montant_total_ht' => $devis->montant_total_ht,
             'montant_total_ttc' => $devis->montant_total_ttc,
@@ -433,6 +447,26 @@ public function chat(Request $request, Client $client)
                 'famille' => $ligne->famille,
                 'sous_famille' => $ligne->sous_famille,
                 'is_accepted' => (bool) $ligne->is_accepted,
+            ]),
+        ];
+    }
+
+    private function serialiserFactureClient(Facture $facture, bool $devisComplementaire = false): array
+    {
+        return [
+            'id' => $facture->id,
+            'devis_id' => $facture->devis_id,
+            'numero_facture' => $facture->numero_facture,
+            'devis_complementaire' => $devisComplementaire,
+            'montant_total' => $facture->montant_total,
+            'montant_paye' => $facture->montant_paye,
+            'statut' => $facture->statut,
+            'historique_commun' => (bool) $facture->historique_commun,
+            'paiements' => $facture->paiements->map(fn ($paiement) => [
+                'montant' => $paiement->montant,
+                'mode_paiement' => $paiement->mode_paiement,
+                'date_paiement' => $paiement->date_paiement,
+                'notes' => $paiement->notes,
             ]),
         ];
     }
@@ -469,7 +503,17 @@ public function chat(Request $request, Client $client)
                 404
             );
 
-            $hasPayments = $intervention->facture()->whereHas('paiements')->exists();
+            $facturesCibles = Facture::query()->where('intervention_id', $intervention->id);
+            if ($devis->is_complementaire && $devis->facturation_independante) {
+                $facturesCibles->where('devis_id', $devis->id)
+                    ->where('historique_commun', false);
+            } else {
+                $facturesCibles->where(function ($query) use ($devis) {
+                    $query->where('devis_id', $devis->id)
+                        ->orWhere('historique_commun', true);
+                });
+            }
+            $hasPayments = $facturesCibles->whereHas('paiements')->exists();
             $devisNonValide = $devis->statut === 'en_attente'
                 && ($devis->is_complementaire
                     ? in_array($intervention->statut, ['attente_accord', 'accepte'], true)

@@ -135,7 +135,7 @@ class DossierController extends Controller
         $etaitAccepte = $devis->statut === 'accepte';
 
         // Devis déjà accepté : après un versement, seul un administrateur change encore le choix du client
-        if ($etaitAccepte && !$devisComplementaire && !$this->estAdmin() && $this->aDejaUnPaiement($dossier)) {
+        if ($etaitAccepte && !$this->estAdmin() && $this->aDejaUnPaiement($dossier, $devis)) {
             return back()->with('error', 'Un paiement a déjà été enregistré : seul un administrateur peut encore modifier le choix du client.');
         }
 
@@ -163,7 +163,7 @@ class DossierController extends Controller
             }
 
             // Facture déjà payée en partie : total contrôlé puis facture remise à jour
-            $this->controlerEtResynchroniserFacture($dossier);
+            $this->controlerEtResynchroniserFacture($dossier, $devis);
         });
 
         // Redirection : dashboard du chargé de suivi client, sinon liste d'attente
@@ -263,6 +263,7 @@ class DossierController extends Controller
                 'createur_id' => auth()->id(),
                 'statut' => 'en_attente',
                 'is_complementaire' => $complementaire,
+                'facturation_independante' => $complementaire,
             ]);
 
             // Enregistrement des lignes du devis
@@ -282,8 +283,20 @@ class DossierController extends Controller
     }
 
     /** Le dossier a-t-il déjà reçu au moins un versement (même un premier versement partiel) ? */
-    private function aDejaUnPaiement(Intervention $dossier): bool
+    private function aDejaUnPaiement(Intervention $dossier, ?Devis $devis = null): bool
     {
+        if ($devis && ! TotauxFacture::utiliseFacturationCommune($dossier, $devis)) {
+            return Paiement::whereIn(
+                'facture_id',
+                Facture::where('devis_id', $devis->id)->select('id')
+            )->exists();
+        }
+
+        $factureCommune = TotauxFacture::factureCommune($dossier);
+        if ($factureCommune) {
+            return Paiement::where('facture_id', $factureCommune->id)->exists();
+        }
+
         return Paiement::whereIn(
             'facture_id',
             Facture::where('intervention_id', $dossier->id)->select('id')
@@ -301,11 +314,11 @@ class DossierController extends Controller
      * descendre sous ce qui a déjà été encaissé (annule la transaction en cours sinon),
      * puis la facture stockée est remise à jour (montant total, statut payée / partielle).
      */
-    private function controlerEtResynchroniserFacture(Intervention $dossier): void
+    private function controlerEtResynchroniserFacture(Intervention $dossier, Devis $devis): void
     {
         $dossier->unsetRelation('devis')->unsetRelation('devisComplements');
-        $total = TotauxFacture::totalAccepte($dossier);
-        $encaisse = TotauxFacture::encaisse($dossier);
+        $total = TotauxFacture::totalFacturation($dossier, $devis);
+        $encaisse = TotauxFacture::encaisseFacturation($dossier, $devis);
 
         if ($encaisse > 0 && $total < $encaisse) {
             throw ValidationException::withMessages([
@@ -318,7 +331,7 @@ class DossierController extends Controller
             ]);
         }
 
-        TotauxFacture::resynchroniser($dossier);
+        TotauxFacture::resynchroniser($dossier, $devis);
     }
 
     /**
@@ -339,13 +352,13 @@ class DossierController extends Controller
             && (
                 $devis->is_complementaire
                 || $dossier->statut === 'accepte'
-                || ($this->estAdmin() && $this->aDejaUnPaiement($dossier))
+                || ($this->estAdmin() && $this->aDejaUnPaiement($dossier, $devis))
             );
 
         abort_unless($enAttente || $accepte, 403, 'Ce devis ne peut plus être modifié.');
 
         abort_if(
-            $accepte && ! $this->estAdmin() && $this->aDejaUnPaiement($dossier),
+            $accepte && ! $this->estAdmin() && $this->aDejaUnPaiement($dossier, $devis),
             403,
             'Un paiement a déjà été enregistré : seul un administrateur peut encore modifier cette facture.'
         );
@@ -378,23 +391,26 @@ class DossierController extends Controller
 
         // Devis déjà accepté : même page que « Traiter » (cases à cocher), avec ajout / suppression de lignes
         if ($devis->statut === 'accepte') {
-            // Total des AUTRES devis du dossier : avec le devis modifié, il donne le nouveau total de la facture
+            $factureCommune = TotauxFacture::utiliseFacturationCommune($dossier, $devis);
             $totalAutres = collect([$dossier->devis])->filter()->concat($dossier->devisComplements)
                 ->reject(fn (Devis $d) => $d->id === $devis->id)
                 ->sum(fn (Devis $d) => TotauxFacture::totalDevis($d));
+            if (! $factureCommune) {
+                $totalAutres = 0;
+            }
 
             $dossier->setRelation('devis', $devis);
 
             return Inertia::render('Administration/FacturationShow', [
                 'dossier' => $dossier,
                 'devisId' => $devis->id,
-                'dateFacture' => Facture::where('intervention_id', $dossier->id)->value('date_facture')
+                'dateFacture' => Facture::where('devis_id', $devis->id)->value('date_facture')
                     ?? $devis->created_at?->toDateString(),
                 'modeEdition' => true,
                 // Facture déjà payée en partie (modification réservée à l'admin) : montant encaissé
                 // et total des autres devis, pour afficher le nouveau reste à payer.
                 'facturation' => [
-                    'encaisse' => TotauxFacture::encaisse($dossier),
+                    'encaisse' => TotauxFacture::encaisseFacturation($dossier, $devis),
                     'total_autres_devis' => $totalAutres,
                 ],
             ]);
@@ -455,7 +471,7 @@ class DossierController extends Controller
             $devis->touch();
 
             // Facture existante (versement déjà reçu) : total contrôlé puis facture remise à jour
-            $this->controlerEtResynchroniserFacture($dossier);
+            $this->controlerEtResynchroniserFacture($dossier, $devis);
         });
 
         // Devis complémentaire : retour sur sa fiche
@@ -489,8 +505,15 @@ class DossierController extends Controller
         abort_unless((int) $devis->intervention_id === (int) $dossier->id, 404);
 
         $principal = ! $devis->is_complementaire;
-        $encaisse = TotauxFacture::encaisse($dossier);
-        $totalRestant = $principal ? 0 : TotauxFacture::totalAccepte($dossier) - TotauxFacture::totalDevis($devis);
+        $factureIndependante = $devis->is_complementaire && $devis->facturation_independante;
+        $encaisse = $factureIndependante
+            ? TotauxFacture::encaisseDevis($devis)
+            : TotauxFacture::encaisse($dossier);
+        $totalRestant = $principal
+            ? 0
+            : ($factureIndependante
+                ? 0
+                : TotauxFacture::totalAccepte($dossier) - TotauxFacture::totalDevis($devis));
 
         if ($encaisse > 0 && $totalRestant < $encaisse) {
             return back()->with('error', sprintf(
@@ -507,6 +530,12 @@ class DossierController extends Controller
 
             // Un par un : chaque ligne et chaque devis supprimés sont tracés (audit)
             foreach ($aSupprimer as $d) {
+                if ($d->is_complementaire && $d->facturation_independante) {
+                    Facture::where('devis_id', $d->id)->get()->each(function (Facture $facture) {
+                        Paiement::where('facture_id', $facture->id)->get()->each->delete();
+                        $facture->delete();
+                    });
+                }
                 $d->lignes()->get()->each->delete();
                 $d->delete();
             }
@@ -522,7 +551,9 @@ class DossierController extends Controller
                 }
             }
 
-            TotauxFacture::resynchroniser($dossier);
+            if (! $principal) {
+                TotauxFacture::resynchroniser($dossier, $devis);
+            }
         });
 
         $message = $principal
@@ -554,15 +585,23 @@ class DossierController extends Controller
 
         $dossiers = $this->devisAcceptesQuery($search)->latest()->get();
 
-        // Dossiers ayant déjà au moins un versement : leur devis n'est plus modifiable
-        $facturesPayees = Paiement::whereIn(
-            'facture_id',
-            Facture::whereIn('intervention_id', $dossiers->pluck('id'))->select('id')
-        )->pluck('facture_id')->unique();
+        $idsDevisInitiaux = $dossiers->pluck('devis.id')->filter();
+        $facturesInitiales = Facture::whereIn('devis_id', $idsDevisInitiaux)
+            ->orWhere(function ($query) use ($dossiers) {
+                $query->where('historique_commun', true)
+                    ->whereIn('intervention_id', $dossiers->pluck('id'));
+            })
+            ->pluck('id');
+        $facturesInitialesAvecPaiement = Paiement::whereIn('facture_id', $facturesInitiales)
+            ->pluck('facture_id')
+            ->unique();
+        $dossiersAyantPaiementInitial = Facture::whereIn('id', $facturesInitialesAvecPaiement)
+            ->pluck('intervention_id');
 
-        $dossiersPayes = Facture::whereIn('id', $facturesPayees)->pluck('intervention_id');
-
-        $dossiers->each(fn ($d) => $d->setAttribute('a_paiement', $dossiersPayes->contains($d->id)));
+        $dossiers->each(fn ($d) => $d->setAttribute(
+            'a_paiement',
+            $dossiersAyantPaiementInitial->contains($d->id)
+        ));
 
         return Inertia::render('Administration/DevisAcceptesIndex', [
             'dossiers' => $dossiers,

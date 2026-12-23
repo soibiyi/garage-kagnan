@@ -89,31 +89,35 @@ const teinte = statut => {
             <span class="st" :class="classeStatut(intervention.statut)">{{ libelleStatut(intervention.statut) }}</span>
           </header>
 
-          <div v-if="intervention.facture" class="hs-figures">
-            <!-- Facture -->
-            <section v-if="intervention.facture" class="hs-fig">
+          <div v-if="intervention.factures?.length || intervention.facture" class="hs-figures">
+            <section
+              v-for="facture in (intervention.factures?.length ? intervention.factures : [intervention.facture])"
+              :key="facture.id || facture.numero_facture"
+              class="hs-fig"
+            >
               <div class="hs-fig-label">
                 <i class="fa-solid fa-file-invoice-dollar"></i>
-                Facture {{ intervention.facture.numero_facture }}
-                <span class="st" :class="soldee(intervention.facture) ? 'st-ok' : 'st-wait'">{{ libelleFacture(intervention.facture) }}</span>
+                {{ facture.historique_commun ? 'Facture commune historique' : facture.devis_complementaire ? 'Facture du devis complémentaire' : 'Facture du devis initial' }}
+                · {{ facture.numero_facture }}
+                <span class="st" :class="soldee(facture) ? 'st-ok' : 'st-wait'">{{ libelleFacture(facture) }}</span>
               </div>
-              <strong class="hs-fig-amount">{{ fcfa(intervention.facture.montant_total) }}</strong>
+              <strong class="hs-fig-amount">{{ fcfa(facture.montant_total) }}</strong>
 
               <div
                 class="hs-bar"
                 role="progressbar"
-                :aria-valuenow="pourcentage(intervention.facture)"
+                :aria-valuenow="pourcentage(facture)"
                 aria-valuemin="0"
                 aria-valuemax="100"
-                :aria-label="`Règlement de la facture ${intervention.facture.numero_facture}`"
+                :aria-label="`Règlement de la facture ${facture.numero_facture}`"
               >
-                <span :class="{ paid: soldee(intervention.facture) }" :style="{ width: pourcentage(intervention.facture) + '%' }"></span>
+                <span :class="{ paid: soldee(facture) }" :style="{ width: pourcentage(facture) + '%' }"></span>
               </div>
 
               <div class="hs-pay">
-                <span class="hs-paid"><i class="fa-solid fa-circle-check"></i> Réglé {{ fcfa(intervention.facture.montant_paye) }}</span>
-                <span v-if="!soldee(intervention.facture)" class="hs-left">Reste {{ fcfa(reste(intervention.facture)) }}</span>
-                <span class="hs-pct">{{ pourcentage(intervention.facture) }} %</span>
+                <span class="hs-paid"><i class="fa-solid fa-circle-check"></i> Réglé {{ fcfa(facture.montant_paye) }}</span>
+                <span v-if="!soldee(facture)" class="hs-left">Reste {{ fcfa(reste(facture)) }}</span>
+                <span class="hs-pct">{{ pourcentage(facture) }} %</span>
               </div>
             </section>
           </div>
