@@ -153,26 +153,26 @@ async function login() {
       return
     }
 
-    async function requestPasswordRecovery() {
-      busy.value = true
-      forgotError.value = ''
-      forgotSent.value = false
-
-      try {
-        await axios.post(`${ROUTES.home}/mot-de-passe-oublie`, forgotForm.value)
-        forgotSent.value = true
-      } catch (error) {
-        forgotError.value = error.response?.data?.message
-          || Object.values(error.response?.data?.errors || {}).flat()[0]
-          || 'Impossible d’envoyer la demande. Réessayez.'
-      } finally {
-        busy.value = false
-      }
-    }
-
     window.location.href = ROUTES.dashboard
   } catch (error) {
     loginError.value = error.response?.data?.message || 'Connexion impossible. Réessayez.'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function requestPasswordRecovery() {
+  busy.value = true
+  forgotError.value = ''
+  forgotSent.value = false
+
+  try {
+    await axios.post(`${ROUTES.home}/mot-de-passe-oublie`, forgotForm.value)
+    forgotSent.value = true
+  } catch (error) {
+    forgotError.value = error.response?.data?.message
+      || Object.values(error.response?.data?.errors || {}).flat()[0]
+      || 'Impossible d’envoyer la demande. Réessayez.'
   } finally {
     busy.value = false
   }
