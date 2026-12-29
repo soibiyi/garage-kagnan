@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Annonce;
 use App\Models\Client;
 use App\Models\ClientAnnonceLecture;
+use App\Models\ClientPasswordRecoveryRequest;
 use App\Models\ClientPortalMessage;
 use App\Models\ClientPortalRequest;
 use App\Models\Consigne;
@@ -129,6 +130,34 @@ public function chat(Request $request, Client $client)
         return response()->json([
             'must_change_password' => $client->portal_password_change_required,
         ]);
+    }
+
+    public function requestPasswordRecovery(Request $request)
+    {
+        $validated = $request->validate([
+            'prenom' => ['required', 'string', 'max:255'],
+            'nom' => ['required', 'string', 'max:255'],
+            'telephone' => ['required', 'string', 'max:191'],
+            'email' => ['nullable', 'email', 'max:191'],
+            'siege' => ['required', 'string', Rule::in(array_keys(config('sieges')))],
+            'identifiant_client' => ['nullable', 'string', 'max:100'],
+            'marque' => ['required', 'string', 'max:100'],
+            'modele' => ['required', 'string', 'max:100'],
+            'immatriculation' => ['required', 'string', 'max:50'],
+        ]);
+
+        ClientPasswordRecoveryRequest::create([
+            ...$validated,
+            'identifiant_client' => ! empty($validated['identifiant_client'])
+                ? strtoupper(trim($validated['identifiant_client']))
+                : null,
+            'immatriculation' => strtoupper(trim($validated['immatriculation'])),
+            'status' => 'en_attente',
+        ]);
+
+        return response()->json([
+            'message' => 'Votre demande a été envoyée aux super administrateurs. Vous serez contacté après vérification.',
+        ], 201);
     }
 
     public function register(Request $request)
@@ -1013,6 +1042,36 @@ public function messagesNonLus()
     return response()->json([
         'total' => $conversations->sum('nb'),
         'conversations' => $conversations,
+    ]);
+}
+
+// Rendez-vous en attente, tous clients confondus (pour la cloche du layout)
+public function rendezVousEnAttente()
+{
+    abort_unless(auth()->user()->role === 'charge_client' || (auth()->user() instanceof \App\Models\User && auth()->user()->estSuperAdmin()), 403);
+
+    $rendezVous = ClientPortalRequest::query()
+        ->where('type', 'rendez_vous')
+        ->where('statut', 'en_attente')
+        ->whereIn('client_id', Client::query()
+            ->accessiblesAuChargeClient(auth()->user())
+            ->select('id'))
+        ->with('client:id,nom,prenom')
+        ->latest('id')
+        ->get();
+
+    return response()->json([
+        'total' => $rendezVous->count(),
+        'rendez_vous' => $rendezVous->map(fn (ClientPortalRequest $demande) => [
+            'id' => (int) $demande->id,
+            'client_id' => (int) $demande->client_id,
+            'nom' => $demande->client->nom ?? '',
+            'prenom' => $demande->client->prenom ?? '',
+            'prestation' => $demande->details['prestation'] ?? '',
+            'date_souhaitee' => $demande->details['date_souhaitee'] ?? null,
+            'precision' => $demande->details['precision'] ?? null,
+            'created_at' => $demande->created_at,
+        ]),
     ]);
 }
 }

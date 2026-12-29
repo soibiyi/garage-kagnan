@@ -82,6 +82,34 @@ class EspaceClientPortalRequestTest extends TestCase
         $this->assertDatabaseCount('client_portal_requests', 0);
     }
 
+    public function test_charge_client_receives_pending_appointments_in_the_notification_endpoint(): void
+    {
+        $client = $this->registerClient('0700000209');
+        $appointment = $client->portalRequests()->create([
+            'siege' => 'SGK',
+            'type' => 'rendez_vous',
+            'details' => [
+                'prestation' => 'Diagnostic électronique',
+                'date_souhaitee' => now()->addDays(2)->toDateString(),
+                'precision' => 'Après 14 h',
+            ],
+            'statut' => 'en_attente',
+        ]);
+        $staff = User::factory()->create([
+            'role' => 'charge_client',
+            'siege' => 'SGK',
+        ]);
+
+        $this->actingAs($staff)
+            ->getJson('/suivi-client/notifications/rendez-vous')
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('rendez_vous.0.id', $appointment->id)
+            ->assertJsonPath('rendez_vous.0.client_id', $client->id)
+            ->assertJsonPath('rendez_vous.0.prestation', 'Diagnostic électronique')
+            ->assertJsonPath('rendez_vous.0.precision', 'Après 14 h');
+    }
+
     public function test_client_and_staff_can_exchange_private_portal_messages(): void
     {
         $client = $this->registerClient('0700000204');

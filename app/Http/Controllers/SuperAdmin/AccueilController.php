@@ -44,6 +44,7 @@ class AccueilController extends Controller
                 'administrateurs' => User::where('role', 'admin')->count(),
                 'alertes_7j' => \App\Models\AuditLog::whereNotNull('alerte')->where('created_at', '>=', now()->subDays(7))->count(),
                 'suspendus' => User::whereNotNull('suspendu_at')->count(),
+                'recuperations_en_attente' => \App\Models\ClientPasswordRecoveryRequest::where('status', 'en_attente')->count(),
                 'comptes' => User::where('is_superadmin', false)->count(),
             ],
         ]);

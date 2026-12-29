@@ -23,6 +23,7 @@ use App\Http\Controllers\SecretariatChatController;
 use App\Http\Controllers\SuperAdmin\SupervisionController;
 use App\Http\Controllers\SuperAdmin\ImpersonationController;
 use App\Http\Controllers\SuperAdmin\ErreurController;
+use App\Http\Controllers\SuperAdmin\PasswordRecoveryController;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
@@ -37,6 +38,7 @@ Route::get('/espace-client', [EspaceClientController::class, 'index'])->name('es
 Route::get('/espace-client/tableau-de-bord', [EspaceClientController::class, 'dashboard'])->name('espace-client.dashboard');
 Route::post('/espace-client/inscription', [EspaceClientController::class, 'register'])->middleware('throttle:3,1')->name('espace-client.register');
 Route::post('/espace-client/connexion', [EspaceClientController::class, 'login'])->middleware('throttle:5,1')->name('espace-client.login');
+Route::post('/espace-client/mot-de-passe-oublie', [EspaceClientController::class, 'requestPasswordRecovery'])->middleware('throttle:3,1')->name('espace-client.password-recovery.store');
 Route::post('/espace-client/deconnexion', [EspaceClientController::class, 'logout'])->name('espace-client.logout');
 Route::get('/espace-client/api/me', [EspaceClientController::class, 'me'])->name('espace-client.me');
 Route::get('/espace-client/api/notifications', [EspaceClientController::class, 'notificationsPortail'])->name('espace-client.notifications');
@@ -113,6 +115,9 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
 // Super administrateur : supervision en direct, journal des erreurs, « voir en tant que »
 Route::middleware(['auth', 'verified', 'superadmin'])->prefix('superadmin')->name('superadmin.')->group(function () {
     Route::get('/', [\App\Http\Controllers\SuperAdmin\AccueilController::class, 'index'])->name('accueil');
+    Route::get('/recuperations-mot-de-passe', [PasswordRecoveryController::class, 'index'])->name('recuperations-mot-de-passe.index');
+    Route::post('/recuperations-mot-de-passe/{demande}/verifier', [PasswordRecoveryController::class, 'verifier'])->name('recuperations-mot-de-passe.verifier');
+    Route::post('/recuperations-mot-de-passe/{demande}/rejeter', [PasswordRecoveryController::class, 'rejeter'])->name('recuperations-mot-de-passe.rejeter');
     Route::get('/espace-admin', [\App\Http\Controllers\SuperAdmin\AccueilController::class, 'espaceAdmin'])->name('espace-admin');
     Route::get('/supervision', [SupervisionController::class, 'index'])->name('supervision.index');
     Route::get('/supervision/etat', [SupervisionController::class, 'etat'])->name('supervision.etat');
@@ -243,6 +248,9 @@ Route::post('clients/{client}/portal-requests/{portalRequest}/refuse',
 Route::get('notifications/messages',
     [EspaceClientController::class, 'messagesNonLus'])
     ->name('notifications.messages');    
+Route::get('notifications/rendez-vous',
+    [EspaceClientController::class, 'rendezVousEnAttente'])
+    ->name('notifications.rendez-vous');
 Route::get('notifications/instructions', [\App\Http\Controllers\ChargeClientInstructionNotificationController::class, 'index'])
 ->name('notifications.instructions');
 Route::patch('notifications/instructions/{notification}/read', [\App\Http\Controllers\ChargeClientInstructionNotificationController::class, 'markRead'])

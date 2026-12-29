@@ -18,6 +18,19 @@ const year = new Date().getFullYear()
 const authMode = ref('login')
 const credentials = ref({ identifier: '', password: '' })
 const loginError = ref('')
+const forgotForm = ref({
+  prenom: '',
+  nom: '',
+  telephone: '',
+  email: '',
+  siege: '',
+  identifiant_client: '',
+  marque: '',
+  modele: '',
+  immatriculation: '',
+})
+const forgotError = ref('')
+const forgotSent = ref(false)
 const registration = ref({
   prenom: '',
   nom: '',
@@ -104,6 +117,8 @@ function openAuth(mode = 'login', siege = '') {
   authMode.value = mode
   loginError.value = ''
   registrationError.value = ''
+  forgotError.value = ''
+  forgotSent.value = false
   if (siege) registration.value.siege = siege
   open.value = true
 }
@@ -136,6 +151,23 @@ async function login() {
       passwordForm.value.current_password = credentials.value.password
       mustChangePassword.value = true
       return
+    }
+
+    async function requestPasswordRecovery() {
+      busy.value = true
+      forgotError.value = ''
+      forgotSent.value = false
+
+      try {
+        await axios.post(`${ROUTES.home}/mot-de-passe-oublie`, forgotForm.value)
+        forgotSent.value = true
+      } catch (error) {
+        forgotError.value = error.response?.data?.message
+          || Object.values(error.response?.data?.errors || {}).flat()[0]
+          || 'Impossible d’envoyer la demande. Réessayez.'
+      } finally {
+        busy.value = false
+      }
     }
 
     window.location.href = ROUTES.dashboard
@@ -456,7 +488,42 @@ onBeforeUnmount(() => {
             <button class="btn btn-primary full" :disabled="busy">{{ busy ? 'Connexion…' : 'Se connecter' }}</button>
             <p v-if="loginError" class="err"><i class="fa-solid fa-circle-exclamation"></i>{{ loginError }}</p>
           </form>
-          <p class="login-help"><i class="fa-solid fa-circle-info"></i>Première visite ? <button type="button" @click="openAuth('register')">Créez votre compte</button>. Mot de passe provisoire reçu du garage : utilisez-le ici, puis choisissez le vôtre.</p>
+          <p class="login-help">
+            <i class="fa-solid fa-circle-info"></i>Première visite ? <button type="button" @click="openAuth('register')">Créez votre compte</button>.
+            Mot de passe oublié ? <button type="button" @click="openAuth('forgot')">Vérifier votre identité</button>.
+          </p>
+        </template>
+        <template v-else-if="authMode === 'forgot'">
+          <div class="auth-icon"><i class="fa-solid fa-unlock-keyhole"></i></div>
+          <h2 class="auth-title">Mot de passe oublié</h2>
+          <p class="auth-hint">Renseignez les informations de votre dossier. Un super administrateur les vérifiera avant de demander au chargé client de générer un nouveau mot de passe provisoire.</p>
+          <form v-if="!forgotSent" @submit.prevent="requestPasswordRecovery">
+            <div class="row2">
+              <label>Prénom<input v-model="forgotForm.prenom" autocomplete="given-name" required maxlength="255"></label>
+              <label>Nom<input v-model="forgotForm.nom" autocomplete="family-name" required maxlength="255"></label>
+            </div>
+            <label>Téléphone<input v-model="forgotForm.telephone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="191"></label>
+            <label>Email (facultatif)<input v-model="forgotForm.email" type="email" autocomplete="email" maxlength="191"></label>
+            <label>Siège
+              <select v-model="forgotForm.siege" required>
+                <option value="" disabled>Choisir un siège</option>
+                <option v-for="(nom, code) in sieges" :key="code" :value="code">{{ nom }}</option>
+              </select>
+            </label>
+            <label>Identifiant client (facultatif)<input v-model="forgotForm.identifiant_client" autocomplete="username" maxlength="100" placeholder="GK-KEY-XXXXXX-ID-123"></label>
+            <div class="row2">
+              <label>Marque du véhicule<input v-model="forgotForm.marque" required maxlength="100"></label>
+              <label>Modèle du véhicule<input v-model="forgotForm.modele" required maxlength="100"></label>
+            </div>
+            <label>Immatriculation<input v-model="forgotForm.immatriculation" required maxlength="50" placeholder="2381 GK 01"></label>
+            <button class="btn btn-primary full" :disabled="busy">{{ busy ? 'Envoi…' : 'Envoyer la demande' }}</button>
+            <p v-if="forgotError" class="err"><i class="fa-solid fa-circle-exclamation"></i>{{ forgotError }}</p>
+          </form>
+          <div v-else class="field-note good">
+            <i class="fa-solid fa-circle-check"></i>
+            Demande envoyée. Un super administrateur vérifiera vos informations avant de transmettre la demande au chargé client.
+          </div>
+          <p class="login-help"><button type="button" @click="openAuth('login')">Retour à la connexion</button></p>
         </template>
         <template v-else>
           <div class="auth-icon"><i class="fa-solid fa-user-plus"></i></div>

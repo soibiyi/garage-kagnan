@@ -72,6 +72,8 @@ const GROUPES = computed(() => [
                 badge: props.stats.alertes_7j ? `${props.stats.alertes_7j}` : null, badgeClasse: 'pastille-ambre' },
             { titre: 'Sécurité des comptes', texte: 'Connexions, sessions, suspensions', icone: 'fa-user-lock', route: 'superadmin.securite',
                 badge: props.stats.suspendus ? `${props.stats.suspendus} suspendu(s)` : null, badgeClasse: 'pastille-neutre' },
+            { titre: 'Mots de passe oubliés', texte: 'Vérifier les demandes clients', icone: 'fa-key', route: 'superadmin.recuperations-mot-de-passe.index',
+                badge: props.stats.recuperations_en_attente ? `${props.stats.recuperations_en_attente} à vérifier` : null, badgeClasse: 'pastille-ambre' },
         ],
     },
     {

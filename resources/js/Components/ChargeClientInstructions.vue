@@ -24,11 +24,14 @@ const nonLues = computed(() => notifications.value.filter((n) => !n.read_at))
 
 // Deux sortes de notifications : consigne de l'admin, ou client(s) attribué(s) par l'admin
 const estAttribution = (n) => n?.data?.kind === 'attribution'
+const estRecuperation = (n) => n?.data?.kind === 'password_recovery'
 const titreToast = (n) => {
+  if (estRecuperation(n)) return 'Mot de passe oublié vérifié'
   if (!estAttribution(n)) return 'Nouvelle consigne de l’administrateur'
   return n.data.nb > 1 ? 'Nouveaux clients attribués' : 'Nouveau client attribué'
 }
 const detail = (n) => {
+  if (estRecuperation(n)) return n.data.message
   if (!estAttribution(n)) return n.data.consigne
   const noms = n.data.client_names || []
   const reste = (n.data.nb || noms.length) - noms.length

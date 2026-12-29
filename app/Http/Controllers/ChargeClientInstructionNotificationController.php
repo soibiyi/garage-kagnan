@@ -6,6 +6,7 @@ use App\Models\InteractionClient;
 use App\Models\Vehicule;
 use App\Notifications\AdminInstructionReceived;
 use App\Notifications\ClientsAttribues;
+use App\Notifications\PasswordRecoveryVerified;
 use Illuminate\Http\Request;
 
 /**
@@ -14,7 +15,7 @@ use Illuminate\Http\Request;
  */
 class ChargeClientInstructionNotificationController extends Controller
 {
-    public const TYPES = [AdminInstructionReceived::class, ClientsAttribues::class];
+    public const TYPES = [AdminInstructionReceived::class, ClientsAttribues::class, PasswordRecoveryVerified::class];
 
     public function index(Request $request)
     {
@@ -63,6 +64,10 @@ class ChargeClientInstructionNotificationController extends Controller
      */
     private function urlSuivi(int $userId, array $data): ?string
     {
+        if (($data['kind'] ?? null) === 'password_recovery' && ! empty($data['client_id'])) {
+            return route('charge_client.clients.show', $data['client_id']);
+        }
+
         // Attribution : fiche du client s'il est seul, sinon la liste des clients du chargé
         if (($data['kind'] ?? null) === 'attribution') {
             return ($data['nb'] ?? 0) === 1 && ! empty($data['client_id'])
